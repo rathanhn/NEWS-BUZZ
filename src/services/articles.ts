@@ -86,68 +86,16 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
     return { articles, nextPage: data.nextPage || null };
   } catch (error) {
     console.error("Failed to fetch from Newsdata.io:", error);
+    // Return empty array on error to prevent crashing the app
     return { articles: [], nextPage: null };
   }
 }
 
 
-async function fetchFromGNews(query: string, page: number = 1): Promise<Article[]> {
-  const apiKey = process.env.NEXT_PUBLIC_GNEWS_API_KEY;
-  if (!apiKey) {
-    console.warn('GNews API key is not configured. Please add NEXT_PUBLIC_GNEWS_API_KEY to your .env file.');
-    return [];
-  }
-  
-  let sanitizedQuery = query;
-  if (query === 'Karnataka, Karnataka') {
-    sanitizedQuery = 'Karnataka';
-  }
-
-  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(sanitizedQuery)}&country=in&apikey=${apiKey}&page=${page}`;
-  try {
-    console.log(`Fetching articles from GNews for query: "${query}"`);
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) {
-      const errorBody = await res.json();
-      console.error(`GNews API request failed for URL: ${url}. Status: ${res.status}`, errorBody);
-      throw new Error(`GNews API error: ${errorBody?.errors?.join(', ') || res.statusText}`);
-    }
-    const data = await res.json();
-    console.log(`Successfully fetched ${data.articles?.length || 0} articles from GNews.`);
-    return (data.articles || []).map((item: any, index: number): Article => {
-        const placeholder = PlaceHolderImages[(index + 4) % PlaceHolderImages.length];
-        return ({
-            id: `gnews-${item.title}-${Math.random()}`,
-            title: item.title,
-            description: item.description,
-            imageUrl: item.image || placeholder.imageUrl,
-            imageHint: placeholder.imageHint,
-            source: item.source.name,
-            url: item.url,
-            publishedAt: new Date(item.publishedAt).toISOString(),
-            author: 'External',
-            category: 'General',
-        });
-    });
-  } catch (error) {
-    console.error("Failed to fetch from GNews:", error);
-    return [];
-  }
-}
-
-
 async function getExternalArticles(query: string, page?: string): Promise<FeedResponse> {
-  // GNews uses integer pages, Newsdata uses tokens. For this demo, we'll primarily paginate Newsdata.
-  // A more robust solution would handle both.
-  const [newsdataResult, gnewsArticles] = await Promise.all([
-    fetchFromNewsdata(query, page),
-    !page ? fetchFromGNews(query) : Promise.resolve([]) // Only fetch GNews for the first page
-  ]);
-  
-  const { articles: newsdata, nextPage } = newsdataResult;
-  const combined = [...newsdata, ...gnewsArticles];
-  console.log(`Found ${combined.length} external articles for query "${query}".`);
-  return { articles: combined, nextPage };
+  const newsdataResult = await fetchFromNewsdata(query, page);
+  console.log(`Found ${newsdataResult.articles.length} external articles for query "${query}".`);
+  return newsdataResult;
 }
 
 // --- Combined Feed ---
