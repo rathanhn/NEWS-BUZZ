@@ -1,15 +1,16 @@
 import { Suspense } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getHomepageFeed, getIndiaFeed, getPosts } from '@/services/articles';
+import { getHomepageFeed, getIndiaFeed } from '@/services/articles';
 import { KarnatakaNewsTab } from '@/components/news/KarnatakaNewsTab';
 import { IndiaNewsTab } from '@/components/news/IndiaNewsTab';
 import { UserFeedTab } from '@/components/news/UserFeedTab';
 import { Spinner } from '@/components/ui/spinner';
+import { getPosts } from '@/services/articles';
 
 export default async function Home() {
   // We can pre-fetch some data here to pass down to initial tabs
-  const initialKarnatakaArticles = await getHomepageFeed("Karnataka");
-  const initialIndiaArticles = await getIndiaFeed();
+  const { articles: initialKarnatakaArticles } = await getHomepageFeed({ query: "Karnataka" });
+  const { articles: initialIndiaArticles } = await getIndiaFeed({});
   const initialPosts = await getPosts();
 
   return (

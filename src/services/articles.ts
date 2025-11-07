@@ -1,5 +1,3 @@
-
-
 'use server';
 
 import type { Article, Post } from '@/lib/types';
@@ -8,6 +6,11 @@ import { db } from '@/lib/firebase';
 import { collection, query, orderBy, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+
+interface FeedResponse {
+  articles: Article[];
+  nextPage?: string | null;
+}
 
 // --- Mock Firestore Data ---
 const firestoreArticles: Article[] = [
@@ -44,18 +47,22 @@ async function getFirestoreArticles(): Promise<Article[]> {
 
 // --- External API Fetching ---
 
-async function fetchFromNewsdata(query: string): Promise<Article[]> {
+async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
   const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
   if (!apiKey) {
     console.warn('Newsdata.io API key not found.');
-    return [];
+    return { articles: [], nextPage: null };
   }
-  const url = `https://newsdata.io/api/1/latest?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en&image=1`;
+  let url = `https://newsdata.io/api/1/latest?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en&image=1`;
+  if (page) {
+    url += `&page=${page}`;
+  }
+
   try {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Newsdata API error: ${res.statusText}`);
     const data = await res.json();
-    return (data.results || []).map((item: any, index: number): Article => {
+    const articles = (data.results || []).map((item: any, index: number): Article => {
         const placeholder = PlaceHolderImages[(index + 2) % PlaceHolderImages.length];
         return ({
             id: item.article_id,
@@ -70,13 +77,15 @@ async function fetchFromNewsdata(query: string): Promise<Article[]> {
             category: item.category ? item.category[0] : 'General',
         });
     });
+    return { articles, nextPage: data.nextPage || null };
   } catch (error) {
     console.error("Failed to fetch from Newsdata.io:", error);
-    return [];
+    return { articles: [], nextPage: null };
   }
 }
 
-async function fetchFromGNews(query: string): Promise<Article[]> {
+
+async function fetchFromGNews(query: string, page: number = 1): Promise<Article[]> {
   const apiKey = process.env.NEXT_PUBLIC_GNEWS_API_KEY;
   if (!apiKey) {
     console.warn('GNews API key not found.');
@@ -88,7 +97,7 @@ async function fetchFromGNews(query: string): Promise<Article[]> {
     sanitizedQuery = 'Karnataka';
   }
 
-  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(sanitizedQuery)}&country=in&apikey=${apiKey}`;
+  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(sanitizedQuery)}&country=in&apikey=${apiKey}&page=${page}`;
   try {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) {
@@ -99,7 +108,7 @@ async function fetchFromGNews(query: string): Promise<Article[]> {
     return (data.articles || []).map((item: any, index: number): Article => {
         const placeholder = PlaceHolderImages[(index + 4) % PlaceHolderImages.length];
         return ({
-            id: `gnews-${item.title}`,
+            id: `gnews-${item.title}-${Math.random()}`,
             title: item.title,
             description: item.description,
             imageUrl: item.image || placeholder.imageUrl,
@@ -118,12 +127,16 @@ async function fetchFromGNews(query: string): Promise<Article[]> {
 }
 
 
-async function getExternalArticles(query: string): Promise<Article[]> {
-  const [newsdata, gnews] = await Promise.all([
-    fetchFromNewsdata(query),
-    fetchFromGNews(query),
-  ]);
-  return [...newsdata, ...gnews];
+async function getExternalArticles(query: string, page?: string): Promise<FeedResponse> {
+  // GNews uses integer pages, Newsdata uses tokens. For this demo, we'll primarily paginate Newsdata.
+  // A more robust solution would handle both.
+  const { articles: newsdata, nextPage } = await fetchFromNewsdata(query, page);
+  let gnews: Article[] = [];
+  if (!page) { // Only fetch GNews for the first page to keep it simple
+    gnews = await fetchFromGNews(query);
+  }
+
+  return { articles: [...newsdata, ...gnews], nextPage };
 }
 
 // --- Combined Feed ---
@@ -134,7 +147,7 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
     // Prioritize articles with images and descriptions
     const existing = uniqueArticles.get(article.url);
     if (!existing || (!existing.imageUrl && article.imageUrl) || (!existing.description && article.description)) {
-      if(article.title !== '[Removed]') {
+      if(article.title && article.title !== '[Removed]') {
         uniqueArticles.set(article.url, article);
       }
     }
@@ -142,38 +155,37 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
   return Array.from(uniqueArticles.values());
 }
 
-export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
-  const query = district === "All" || district === "Karnataka" ? "Karnataka" : `${district}, Karnataka`;
-  const [internal, external] = await Promise.all([
-    getFirestoreArticles(),
-    getExternalArticles(query),
+export async function getHomepageFeed({ query = "Karnataka", page }: { query?: string; page?: string }): Promise<FeedResponse> {
+  const [internal, externalResponse] = await Promise.all([
+    page ? Promise.resolve([]) : getFirestoreArticles(), // only include internal on first page
+    getExternalArticles(query, page),
   ]);
 
-  const combined = [...internal, ...external];
+  const combined = [...internal, ...externalResponse.articles];
   const deduplicated = combineAndDeduplicate(combined);
   
   deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 
-  return deduplicated.slice(0, 20);
+  return { articles: deduplicated.slice(0, 20), nextPage: externalResponse.nextPage };
 }
 
-export async function getIndiaFeed(): Promise<Article[]> {
+export async function getIndiaFeed({ page }: { page?: string }): Promise<FeedResponse> {
     const query = "India";
-    const [internal, external] = await Promise.all([
-        getFirestoreArticles(),
-        getExternalArticles(query),
+    const [internal, externalResponse] = await Promise.all([
+        page ? Promise.resolve([]) : getFirestoreArticles(),
+        getExternalArticles(query, page),
       ]);
     
-      const combined = [...internal, ...external];
+    const combined = [...internal, ...externalResponse.articles];
     const deduplicated = combineAndDeduplicate(combined);
     deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-    return deduplicated.slice(0, 20);
+    return { articles: deduplicated.slice(0, 20), nextPage: externalResponse.nextPage };
 }
 
 export async function searchArticles(query: string): Promise<Article[]> {
    const [internal, external] = await Promise.all([
     getFirestoreArticles(),
-    getExternalArticles(query),
+    getExternalArticles(query).then(res => res.articles),
   ]);
 
   const filteredInternal = internal.filter(article => 
@@ -191,7 +203,7 @@ export async function searchArticles(query: string): Promise<Article[]> {
 
 // --- User Posts ---
 export async function getPosts(): Promise<Post[]> {
-    const postsCollection = collection(db, 'posts'); // Corrected collection name
+    const postsCollection = collection(db, 'posts');
     const q = query(postsCollection, orderBy('createdAt', 'desc'));
     
     try {
@@ -200,8 +212,6 @@ export async function getPosts(): Promise<Post[]> {
             const data = doc.data();
             return {
                 id: doc.id,
-                author: data.authorName, // Map authorName to author
-                content: data.description, // Map description to content
                 ...data,
                 createdAt: data.createdAt.toDate(),
             } as Post;
@@ -209,14 +219,20 @@ export async function getPosts(): Promise<Post[]> {
         return posts;
     } catch (error) {
         console.error("Error fetching posts:", error);
-        // In a real app, you'd want to handle this more gracefully
+        if ((error as any).code === 'permission-denied') {
+             const permissionError = new FirestorePermissionError({
+                path: postsCollection.path,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
         return [];
     }
 }
 
 
 export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
-    const postsCollection = collection(db, 'post');
+    const postsCollection = collection(db, 'posts');
     const dataToSave = {
         ...postData,
         createdAt: serverTimestamp(),
@@ -233,6 +249,7 @@ export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
             });
             throw permissionError;
         } else {
+            // For other server-side errors, just re-throw them
             throw serverError;
         }
     }

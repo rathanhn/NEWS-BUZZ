@@ -1,11 +1,32 @@
 "use client";
 
+import { useState, useTransition } from 'react';
 import type { Article } from '@/lib/types';
 import { ArticleCard } from '@/components/ArticleCard';
+import { getIndiaFeed } from '@/services/articles';
+import { Button } from '../ui/button';
+import { Spinner } from '../ui/spinner';
 
 export function IndiaNewsTab({ initialArticles }: { initialArticles: Article[] }) {
-  const topStory = initialArticles.length > 0 ? initialArticles[0] : null;
-  const otherArticles = initialArticles.length > 0 ? initialArticles.slice(1) : [];
+  const [articles, setArticles] = useState(initialArticles);
+  const [nextPage, setNextPage] = useState<string | null>(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const handleLoadMore = () => {
+    if (nextPage) {
+      setIsLoadingMore(true);
+      startTransition(async () => {
+        const { articles: newArticles, nextPage: newNextPage } = await getIndiaFeed({ page: nextPage });
+        setArticles(prev => [...prev, ...newArticles]);
+        setNextPage(newNextPage || null);
+        setIsLoadingMore(false);
+      });
+    }
+  };
+
+  const topStory = articles.length > 0 ? articles[0] : null;
+  const otherArticles = articles.length > 0 ? articles.slice(1) : [];
 
   return (
     <div className="space-y-8 mt-6">
@@ -31,6 +52,15 @@ export function IndiaNewsTab({ initialArticles }: { initialArticles: Article[] }
                 <p>No articles found.</p>
             )}
           </section>
+
+          {nextPage && (
+            <div className="text-center">
+              <Button onClick={handleLoadMore} disabled={isLoadingMore}>
+                {isLoadingMore && <Spinner className="mr-2 h-4 w-4" />}
+                Load More
+              </Button>
+            </div>
+          )}
         </>
     </div>
   )

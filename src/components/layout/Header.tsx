@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 import { SearchBar } from '@/components/SearchBar';
 import { UserAuth } from '@/components/auth/UserAuth';
-import { Button } from '../ui/button';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export function Header() {
   return (
@@ -11,6 +10,7 @@ export function Header() {
         <Logo />
         <div className="flex flex-1 items-center justify-end gap-4">
             <SearchBar />
+            <ThemeToggle />
             <UserAuth />
         </div>
       </div>

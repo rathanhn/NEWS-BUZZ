@@ -7,18 +7,40 @@ import { getHomepageFeed } from '@/services/articles';
 import type { Article } from '@/lib/types';
 import { ArticleCard } from '@/components/ArticleCard';
 import { Spinner } from '@/components/ui/spinner';
+import { Button } from '../ui/button';
 
 export function KarnatakaNewsTab({ initialArticles }: { initialArticles: Article[] }) {
   const [district, setDistrict] = useState("All");
   const [articles, setArticles] = useState(initialArticles);
+  const [nextPage, setNextPage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+  const fetchArticles = (query: string, page?: string) => {
+    startTransition(async () => {
+      const { articles: newArticles, nextPage: newNextPage } = await getHomepageFeed({ query, page });
+      setArticles(prev => page ? [...prev, ...newArticles] : newArticles);
+      setNextPage(newNextPage || null);
+    });
+  };
 
   useEffect(() => {
-    startTransition(async () => {
-      const newArticles = await getHomepageFeed(district);
-      setArticles(newArticles);
-    });
+    const query = district === "All" ? "Karnataka" : district;
+    fetchArticles(query);
   }, [district]);
+
+  const handleLoadMore = () => {
+    if (nextPage) {
+      setIsLoadingMore(true);
+      const query = district === "All" ? "Karnataka" : district;
+      startTransition(async () => {
+        const { articles: newArticles, nextPage: newNextPage } = await getHomepageFeed({ query, page: nextPage });
+        setArticles(prev => [...prev, ...newArticles]);
+        setNextPage(newNextPage || null);
+        setIsLoadingMore(false);
+      });
+    }
+  };
   
   const topStory = articles.length > 0 ? articles[0] : null;
   const otherArticles = articles.length > 0 ? articles.slice(1) : [];
@@ -38,7 +60,7 @@ export function KarnatakaNewsTab({ initialArticles }: { initialArticles: Article
         </Select>
       </div>
       
-      {isPending ? (
+      {isPending && articles.length === 0 ? (
         <div className="flex justify-center items-center h-96">
           <Spinner className="h-12 w-12" />
         </div>
@@ -65,6 +87,15 @@ export function KarnatakaNewsTab({ initialArticles }: { initialArticles: Article
                 <p>No articles found for {district}.</p>
             )}
           </section>
+          
+          {nextPage && (
+            <div className="text-center">
+              <Button onClick={handleLoadMore} disabled={isLoadingMore}>
+                {isLoadingMore && <Spinner className="mr-2 h-4 w-4" />}
+                Load More
+              </Button>
+            </div>
+          )}
         </>
       )}
     </div>
