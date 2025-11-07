@@ -49,8 +49,8 @@ async function getFirestoreArticles(): Promise<Article[]> {
 // --- External API Fetching ---
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
   const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
-  if (!apiKey || apiKey === 'YOUR_API_KEY' || apiKey === 'pub_6631bf0fb1ce4c458154123dd38540cf') {
-    console.warn('Newsdata.io API key is not configured or is the default sample. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
+  if (!apiKey || apiKey === 'YOUR_API_KEY') {
+    console.warn('Newsdata.io API key is not configured. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
     return { articles: [], nextPage: null };
   }
   let url = `https://newsdata.io/api/1/news?apikey=${apiKey}&q=${encodeURIComponent(query)}&country=in&language=en&image=1`;
@@ -59,16 +59,18 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
   }
 
   try {
-    console.log(`Fetching articles from Newsdata.io for query: "${query}"`);
+    console.log(`[LOG] Fetching articles from URL: ${url}`);
     const res = await fetch(url, { cache: 'no-store' });
+    
+    const rawData = await res.json();
+    console.log('[LOG] Raw API Response:', JSON.stringify(rawData, null, 2));
+
     if (!res.ok) {
-        const errorBody = await res.json();
-        console.error(`Newsdata API request failed with status ${res.status}:`, errorBody);
-        throw new Error(`Newsdata API error: ${errorBody?.results?.message || 'An error occurred'}`);
+        console.error(`[ERROR] Newsdata API request failed with status ${res.status}:`, rawData);
+        throw new Error(`Newsdata API error: ${rawData?.results?.message || 'An error occurred'}`);
     }
-    const data = await res.json();
-    console.log(`Successfully fetched ${data.results?.length || 0} articles from Newsdata.io.`);
-    const articles = (data.results || []).map((item: any, index: number): Article => {
+    
+    const articles = (rawData.results || []).map((item: any, index: number): Article => {
         const placeholder = PlaceHolderImages[(index + 2) % PlaceHolderImages.length];
         return ({
             id: item.article_id,
@@ -83,9 +85,14 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
             category: item.category ? item.category[0] : 'General',
         });
     });
-    return { articles, nextPage: data.nextPage || null };
+
+    console.log(`[LOG] Mapped ${articles.length} articles.`);
+    const nextPageToken = rawData.nextPage || null;
+    console.log(`[LOG] Next page token: ${nextPageToken}`);
+
+    return { articles, nextPage: nextPageToken };
   } catch (error) {
-    console.error("Failed to fetch from Newsdata.io:", error);
+    console.error("[ERROR] Failed to fetch from Newsdata.io:", error);
     return { articles: [], nextPage: null };
   }
 }
@@ -178,6 +185,7 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
         const querySnapshot = await getDocs(q);
         const posts: Post[] = querySnapshot.docs.map(doc => {
             const data = doc.data();
+            const createdAt = data.createdAt?.toDate() ?? new Date();
             return {
                 id: doc.id,
                 title: data.title,
@@ -189,7 +197,7 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
                 location: data.location,
                 imageUrl: data.imageUrl || null,
                 imagePath: data.imagePath || '',
-                createdAt: (data.createdAt?.toDate() ?? new Date()).toISOString(),
+                createdAt: createdAt.toISOString(),
             };
         });
         console.log(`Successfully fetched ${posts.length} user posts.`);
