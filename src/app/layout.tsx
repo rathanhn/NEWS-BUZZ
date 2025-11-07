@@ -1,22 +1,53 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/hooks/use-auth';
-import { Footer } from '@/components/layout/Footer';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import FirebaseErrorListener from '@/components/FirebaseErrorListener';
 import { ThemeProvider } from '@/components/theme-provider';
+import { getSettings } from '@/services/settings';
+import { isAdmin } from '@/lib/admin';
+import { auth } from '@/lib/firebase';
+import { MaintenancePage } from '@/components/layout/MaintenancePage';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import type { UserProfile } from '@/lib/types';
+
 
 export const metadata: Metadata = {
   title: 'Karnataka News Buzz',
   description: 'Your daily pulse of news from Karnataka and beyond.',
 };
 
-export default function RootLayout({
+async function checkUserRole(uid: string): Promise<string | undefined> {
+    if (!uid) return undefined;
+    const userDocRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userDocRef);
+    return userDoc.exists() ? userDoc.data().role : undefined;
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const settings = await getSettings();
+  
+  // This is a workaround to get user on the server in a layout
+  const currentUser = auth.currentUser;
+  const userRole = currentUser ? await checkUserRole(currentUser.uid) : undefined;
+  const userIsAdmin = userRole === 'admin';
+
+  if (settings.maintenanceMode && !userIsAdmin) {
+    return (
+        <html lang="en" suppressHydrationWarning>
+            <body className={cn('font-body antialiased', 'min-h-screen bg-background font-sans')}>
+                <MaintenancePage settings={settings} />
+            </body>
+        </html>
+    )
+  }
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>

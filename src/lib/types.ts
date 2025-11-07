@@ -35,3 +35,10 @@ export interface Post {
   imagePath: string;
   createdAt: Date;
 }
+
+export interface SiteSettings {
+  maintenanceMode: boolean;
+  siteTitle: string;
+  adminContact: string;
+  postCategories?: string[];
+}

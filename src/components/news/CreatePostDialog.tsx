@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -26,11 +26,12 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { karnatakaDistricts } from '@/lib/karnataka-districts';
 import { uploadToCloudinary } from '@/lib/utils';
 import { Upload } from 'lucide-react';
+import { getSettings } from '@/services/settings';
 
 const postSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
   description: z.string().min(10, { message: 'Post must be at least 10 characters.' }).max(2000, { message: 'Post cannot exceed 2000 characters.' }),
-  category: z.string().min(1, { message: 'Please enter a category.'}),
+  category: z.string().min(1, { message: 'Please select a category.'}),
   location: z.string().min(1, { message: 'Please select a location.'}),
   image: z.instanceof(File).optional(),
 });
@@ -47,16 +48,38 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [postCategories, setPostCategories] = useState<string[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
 
   const form = useForm<z.infer<typeof postSchema>>({
     resolver: zodResolver(postSchema),
     defaultValues: {
       title: '',
       description: '',
-      category: 'General',
+      category: '',
       location: 'Bengaluru (Bangalore) Urban',
     },
   });
+
+  useEffect(() => {
+    async function fetchCategories() {
+      if (isOpen) {
+        setLoadingCategories(true);
+        try {
+          const settings = await getSettings();
+          setPostCategories(settings.postCategories || []);
+          if (settings.postCategories && settings.postCategories.length > 0) {
+            form.setValue('category', settings.postCategories[0]);
+          }
+        } catch (error) {
+          console.error("Failed to fetch post categories", error);
+        } finally {
+          setLoadingCategories(false);
+        }
+      }
+    }
+    fetchCategories();
+  }, [isOpen, form]);
 
   async function onSubmit(values: z.infer<typeof postSchema>) {
     setIsLoading(true);
@@ -161,9 +184,18 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
                 render={({ field }) => (
                     <FormItem>
                     <FormLabel>Category</FormLabel>
-                    <FormControl>
-                        <Input placeholder="e.g., Event, Traffic, Local News" {...field} />
-                    </FormControl>
+                     <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                        <FormControl>
+                        <SelectTrigger disabled={loadingCategories}>
+                            <SelectValue placeholder={loadingCategories ? "Loading..." : "Select a category"} />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        {postCategories.map(d => (
+                            <SelectItem key={d} value={d}>{d}</SelectItem>
+                        ))}
+                        </SelectContent>
+                    </Select>
                     <FormMessage />
                     </FormItem>
                 )}
