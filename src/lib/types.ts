@@ -17,3 +17,12 @@ export interface UserProfile {
   displayName: string | null;
   photoURL: string | null;
 }
+
+export interface Post {
+    id?: string;
+    uid: string;
+    author: string;
+    authorPhotoURL: string | null;
+    content: string;
+    createdAt: Date;
+}

@@ -1,31 +1,41 @@
-import { getHomepageFeed } from '@/services/articles';
-import { ArticleCard } from '@/components/ArticleCard';
-import { Badge } from '@/components/ui/badge';
+import { Suspense } from 'react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { getHomepageFeed, getIndiaFeed, getPosts } from '@/services/articles';
+import { KarnatakaNewsTab } from '@/components/news/KarnatakaNewsTab';
+import { IndiaNewsTab } from '@/components/news/IndiaNewsTab';
+import { UserFeedTab } from '@/components/news/UserFeedTab';
+import { Spinner } from '@/components/ui/spinner';
 
 export default async function Home() {
-  const articles = await getHomepageFeed();
-  const topStory = articles.shift();
+  // We can pre-fetch some data here to pass down to initial tabs
+  const initialKarnatakaArticles = await getHomepageFeed("Karnataka");
+  const initialIndiaArticles = await getIndiaFeed();
+  const initialPosts = await getPosts();
 
   return (
     <div className="container mx-auto px-4 py-8">
-      {topStory && (
-        <section className="mb-12">
-           <h2 className="mb-4 text-3xl font-bold tracking-tight text-primary font-headline md:text-4xl flex items-center gap-4">
-            Top Story
-            <Badge variant="outline" className="border-accent text-accent font-bold">New</Badge>
-          </h2>
-          <ArticleCard article={topStory} isTopStory />
-        </section>
-      )}
-
-      <section>
-        <h2 className="mb-6 text-3xl font-bold tracking-tight font-headline">Latest News</h2>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {articles.map((article) => (
-            <ArticleCard key={article.id} article={article} />
-          ))}
-        </div>
-      </section>
+      <Tabs defaultValue="karnataka" className="w-full">
+        <TabsList className="grid w-full grid-cols-3 md:w-1/2 mx-auto">
+          <TabsTrigger value="karnataka">Karnataka News</TabsTrigger>
+          <TabsTrigger value="india">India News</TabsTrigger>
+          <TabsTrigger value="user-feed">User Feeds</TabsTrigger>
+        </TabsList>
+        <TabsContent value="karnataka">
+          <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
+            <KarnatakaNewsTab initialArticles={initialKarnatakaArticles} />
+          </Suspense>
+        </TabsContent>
+        <TabsContent value="india">
+           <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
+            <IndiaNewsTab initialArticles={initialIndiaArticles} />
+          </Suspense>
+        </TabsContent>
+        <TabsContent value="user-feed">
+           <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
+            <UserFeedTab initialPosts={initialPosts} />
+          </Suspense>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

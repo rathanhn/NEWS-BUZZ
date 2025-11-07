@@ -1,5 +1,9 @@
-import type { Article } from '@/lib/types';
+'use server';
+
+import type { Article, Post } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { db } from '@/lib/firebase';
+import { collection, query, orderBy, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
 
 // --- Mock Firestore Data ---
 const firestoreArticles: Article[] = [
@@ -124,22 +128,27 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
   return Array.from(uniqueArticles.values());
 }
 
-
-export async function getHomepageFeed(): Promise<Article[]> {
+export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
+  const query = district === "All" ? "Karnataka" : `${district}, Karnataka`;
   const [internal, external] = await Promise.all([
     getFirestoreArticles(),
-    getExternalArticles('Karnataka'),
+    getExternalArticles(query),
   ]);
 
   const combined = [...internal, ...external];
   const deduplicated = combineAndDeduplicate(combined);
   
-  // Sort by published date, newest first
   deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 
-  return deduplicated.slice(0, 20); // Limit to 20 articles for the homepage
+  return deduplicated.slice(0, 20);
 }
 
+export async function getIndiaFeed(): Promise<Article[]> {
+    const articles = await getExternalArticles("India");
+    const deduplicated = combineAndDeduplicate(articles);
+    deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+    return deduplicated.slice(0, 20);
+}
 
 export async function searchArticles(query: string): Promise<Article[]> {
    const [internal, external] = await Promise.all([
@@ -147,7 +156,6 @@ export async function searchArticles(query: string): Promise<Article[]> {
     getExternalArticles(query),
   ]);
 
-  // Filter internal articles based on the query
   const filteredInternal = internal.filter(article => 
     article.title.toLowerCase().includes(query.toLowerCase()) || 
     article.description?.toLowerCase().includes(query.toLowerCase())
@@ -158,5 +166,31 @@ export async function searchArticles(query: string): Promise<Article[]> {
   
   deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 
-  return deduplicated.slice(0, 30); // Limit search results
+  return deduplicated.slice(0, 30);
+}
+
+// --- User Posts ---
+
+export async function getPosts(): Promise<Post[]> {
+  const postsCollection = collection(db, 'post');
+  const q = query(postsCollection, orderBy('createdAt', 'desc'));
+  const querySnapshot = await getDocs(q);
+  const posts: Post[] = [];
+  querySnapshot.forEach((doc) => {
+    const data = doc.data();
+    posts.push({
+      id: doc.id,
+      ...data,
+      createdAt: data.createdAt.toDate(),
+    } as Post);
+  });
+  return posts;
+}
+
+export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>): Promise<void> {
+  const postsCollection = collection(db, 'post');
+  await addDoc(postsCollection, {
+    ...postData,
+    createdAt: serverTimestamp(),
+  });
 }
