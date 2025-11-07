@@ -28,7 +28,7 @@ service cloud.firestore {
     }
     
     // Settings can be read by anyone, but only written by admins.
-    match /settings/{docId} {
+    match /settings/global {
       allow read;
       allow write: if isAdmin();
     }
