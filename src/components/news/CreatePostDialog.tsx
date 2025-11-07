@@ -19,6 +19,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/lib/types';
 import { createPost } from '@/services/articles';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 const postSchema = z.object({
   content: z.string().min(10, { message: 'Post must be at least 10 characters.' }).max(500, { message: 'Post cannot exceed 500 characters.' }),
@@ -57,11 +59,15 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
       form.reset();
       onPostCreated();
     } catch (error: any) {
-       toast({
-        variant: "destructive",
-        title: "Permission Denied",
-        description: "You do not have permission to create a post. Please contact an administrator.",
-      });
+       if (error instanceof FirestorePermissionError) {
+        errorEmitter.emit('permission-error', error);
+      } else {
+        toast({
+          variant: "destructive",
+          title: "Uh oh! Something went wrong.",
+          description: error.message || "Could not create post.",
+        });
+      }
     } finally {
       setIsLoading(false);
     }

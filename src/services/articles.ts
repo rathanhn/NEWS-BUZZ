@@ -6,7 +6,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 // --- Mock Firestore Data ---
 const firestoreArticles: Article[] = [
@@ -205,14 +205,18 @@ export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
         ...postData,
         createdAt: serverTimestamp(),
     };
-
-    addDoc(postsCollection, dataToSave)
-        .catch(async (serverError) => {
+    
+    try {
+        await addDoc(postsCollection, dataToSave);
+    } catch (error: any) {
+         if (error.code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
                 path: postsCollection.path,
                 operation: 'create',
                 requestResourceData: dataToSave,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        });
+            } satisfies SecurityRuleContext);
+            throw permissionError;
+        }
+        throw error;
+    }
 }
