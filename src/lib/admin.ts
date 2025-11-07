@@ -1,12 +1,8 @@
-// For now, we'll use a simple array of emails to identify admins.
-// In a real-world application, this would likely be managed via custom claims in Firebase Auth.
-const ADMIN_EMAILS = [
-  'admin@example.com', // Replace with your actual admin email(s)
-];
+import type { UserProfile } from './types';
 
-export function isAdmin(email: string | null | undefined): boolean {
-  if (!email) {
+export function isAdmin(user: UserProfile | null | undefined): boolean {
+  if (!user) {
     return false;
   }
-  return ADMIN_EMAILS.includes(email);
+  return user.role === 'admin';
 }

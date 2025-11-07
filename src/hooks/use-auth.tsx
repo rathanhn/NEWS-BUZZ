@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -21,10 +22,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: User | null) => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
       if (firebaseUser) {
+        const userDocRef = doc(db, 'users', firebaseUser.uid);
+        const userDoc = await getDoc(userDocRef);
+
         const { uid, email, displayName, photoURL } = firebaseUser;
-        setUser({ uid, email, displayName, photoURL });
+        let userProfile: UserProfile = { uid, email, displayName, photoURL };
+
+        if (userDoc.exists()) {
+            const userData = userDoc.data();
+            userProfile = { ...userProfile, role: userData.role };
+        }
+        setUser(userProfile);
+
       } else {
         setUser(null);
       }

@@ -49,7 +49,7 @@ export function UserAuth() {
     return name[0].toUpperCase();
   };
 
-  const userIsAdmin = isAdmin(user.email);
+  const userIsAdmin = isAdmin(user);
 
   return (
     <DropdownMenu>

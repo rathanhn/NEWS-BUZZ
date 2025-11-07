@@ -42,7 +42,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!user || !isAdmin(user.email)) {
+  if (!user || !isAdmin(user)) {
     redirect('/');
   }
 
