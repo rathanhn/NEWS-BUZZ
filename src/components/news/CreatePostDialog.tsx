@@ -42,24 +42,29 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
 
   async function onSubmit(values: z.infer<typeof postSchema>) {
     setIsLoading(true);
-    
-    createPost({
-      uid: user.uid,
-      author: user.displayName || 'Anonymous',
-      authorPhotoURL: user.photoURL,
-      content: values.content,
-    });
+    try {
+      await createPost({
+        uid: user.uid,
+        author: user.displayName || 'Anonymous',
+        authorPhotoURL: user.photoURL,
+        content: values.content,
+      });
 
-    // We're using optimistic updates, so we'll show success immediately.
-    // The error will be caught by our global listener if it fails.
-    toast({
-      title: 'Success!',
-      description: 'Your post has been submitted and will be published shortly.',
-    });
-    
-    setIsLoading(false);
-    form.reset();
-    onPostCreated();
+      toast({
+        title: 'Success!',
+        description: 'Your post has been submitted.',
+      });
+      form.reset();
+      onPostCreated();
+    } catch (error: any) {
+       toast({
+        variant: "destructive",
+        title: "Permission Denied",
+        description: "You do not have permission to create a post. Please contact an administrator.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
