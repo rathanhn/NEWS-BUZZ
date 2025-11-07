@@ -82,7 +82,13 @@ async function fetchFromGNews(query: string): Promise<Article[]> {
     console.warn('GNews API key not found.');
     return [];
   }
-  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(query)}&country=in&apikey=${apiKey}`;
+  
+  let sanitizedQuery = query;
+  if (query === 'Karnataka, Karnataka') {
+    sanitizedQuery = 'Karnataka';
+  }
+
+  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(sanitizedQuery)}&country=in&apikey=${apiKey}`;
   try {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) {
@@ -183,21 +189,26 @@ export async function searchArticles(query: string): Promise<Article[]> {
 }
 
 // --- User Posts ---
-
 export async function getPosts(): Promise<Post[]> {
-  const postsCollection = collection(db, 'post');
-  const q = query(postsCollection, orderBy('createdAt', 'desc'));
-  const querySnapshot = await getDocs(q);
-  const posts: Post[] = [];
-  querySnapshot.forEach((doc) => {
-    const data = doc.data();
-    posts.push({
-      id: doc.id,
-      ...data,
-      createdAt: data.createdAt.toDate(),
-    } as Post);
-  });
-  return posts;
+    const postsCollection = collection(db, 'post');
+    const q = query(postsCollection, orderBy('createdAt', 'desc'));
+    
+    try {
+        const querySnapshot = await getDocs(q);
+        const posts = querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                createdAt: data.createdAt.toDate(),
+            } as Post;
+        });
+        return posts;
+    } catch (error) {
+        console.error("Error fetching posts:", error);
+        // In a real app, you'd want to handle this more gracefully
+        return [];
+    }
 }
 
 export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
