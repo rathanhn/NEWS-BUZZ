@@ -74,7 +74,7 @@ async function fetchFromGNews(query: string): Promise<Article[]> {
     console.warn('GNews API key not found.');
     return [];
   }
-  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(query)}&lang=en&country=in&token=${apiKey}`;
+  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(query)}&lang=en&country=in&apikey=${apiKey}`;
   try {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`GNews API error: ${res.statusText}`);
