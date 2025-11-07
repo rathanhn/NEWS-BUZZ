@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getPosts } from '@/services/articles';
+import { getHomepageFeed, getIndiaFeed, getPosts } from '@/services/articles';
 import { KarnatakaNewsTab } from '@/components/news/KarnatakaNewsTab';
 import { IndiaNewsTab } from '@/components/news/IndiaNewsTab';
 import { UserFeedTab } from '@/components/news/UserFeedTab';
@@ -10,6 +10,7 @@ import { Footer } from '@/components/layout/Footer';
 import { getFirestore } from 'firebase/firestore';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getFirebaseConfig } from '@/firebase/config';
+import type { Article, Post } from '@/lib/types';
 
 // Server-side only Firestore instance
 function getDb() {
@@ -17,10 +18,29 @@ function getDb() {
   return getFirestore(app);
 }
 
-export default async function Home() {
+interface FeedData {
+  karnataka: { articles: Article[], nextPage: string | null };
+  india: { articles: Article[], nextPage: string | null };
+  user: Post[];
+}
+
+async function getFeeds(): Promise<FeedData> {
   const db = getDb();
-  // Pre-fetch user posts for the user feed tab
-  const initialPosts = await getPosts(db);
+  // Fetch all feeds in parallel
+  const [karnatakaResult, indiaResult, userPosts] = await Promise.all([
+    getHomepageFeed({ query: "Karnataka" }),
+    getIndiaFeed({}),
+    getPosts(db)
+  ]);
+  return {
+    karnataka: { articles: karnatakaResult.articles, nextPage: karnatakaResult.nextPage || null },
+    india: { articles: indiaResult.articles, nextPage: indiaResult.nextPage || null },
+    user: userPosts
+  };
+}
+
+export default async function Home() {
+  const { karnataka, india, user } = await getFeeds();
 
   return (
     <>
@@ -34,17 +54,23 @@ export default async function Home() {
           </TabsList>
           <TabsContent value="karnataka">
             <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
-              <KarnatakaNewsTab />
+              <KarnatakaNewsTab 
+                initialArticles={karnataka.articles} 
+                initialNextPage={karnataka.nextPage}
+              />
             </Suspense>
           </TabsContent>
           <TabsContent value="india">
             <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
-              <IndiaNewsTab />
+              <IndiaNewsTab 
+                initialArticles={india.articles}
+                initialNextPage={india.nextPage}
+              />
             </Suspense>
           </TabsContent>
           <TabsContent value="user-feed">
             <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
-              <UserFeedTab initialPosts={initialPosts} />
+              <UserFeedTab initialPosts={user} />
             </Suspense>
           </TabsContent>
         </Tabs>

@@ -9,14 +9,18 @@ import { Spinner } from '@/components/ui/spinner';
 import { Button } from '../ui/button';
 import { getSettings } from '@/services/settings';
 
-export function KarnatakaNewsTab() {
+interface KarnatakaNewsTabProps {
+  initialArticles: Article[];
+  initialNextPage: string | null;
+}
+
+export function KarnatakaNewsTab({ initialArticles, initialNextPage }: KarnatakaNewsTabProps) {
   const [district, setDistrict] = useState('Karnataka');
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [nextPage, setNextPage] = useState<string | null>(null);
+  const [articles, setArticles] = useState<Article[]>(initialArticles);
+  const [nextPage, setNextPage] = useState<string | null>(initialNextPage);
   const [isPending, startTransition] = useTransition();
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [districts, setDistricts] = useState<string[]>(['Karnataka']);
-  const [initialLoad, setInitialLoad] = useState(true);
 
   useEffect(() => {
     async function fetchDistricts() {
@@ -31,28 +35,30 @@ export function KarnatakaNewsTab() {
   }, []);
 
   const fetchArticles = (query: string, page?: string) => {
-    if(!page) setArticles([]); // Clear articles when query changes
-    
     startTransition(async () => {
       const { articles: newArticles, nextPage: newNextPage } = await getHomepageFeed({ query, page });
       setArticles(prev => (page ? [...prev, ...newArticles] : newArticles));
       setNextPage(newNextPage || null);
-      if (initialLoad) setInitialLoad(false);
     });
   };
 
   useEffect(() => {
-    const query = district;
-    fetchArticles(query);
-     // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Only fetch if it's not the initial default district, as that's already been fetched.
+    if (district !== 'Karnataka') {
+      fetchArticles(district);
+    } else {
+      // If we switch back to Karnataka, restore the initial articles.
+      setArticles(initialArticles);
+      setNextPage(initialNextPage);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [district]);
 
   const handleLoadMore = () => {
     if (nextPage) {
       setIsLoadingMore(true);
-      const query = district;
       startTransition(async () => {
-        const { articles: newArticles, nextPage: newNextPage } = await getHomepageFeed({ query, page: nextPage });
+        const { articles: newArticles, nextPage: newNextPage } = await getHomepageFeed({ query: district, page: nextPage });
         setArticles(prev => [...prev, ...newArticles]);
         setNextPage(newNextPage || null);
         setIsLoadingMore(false);
@@ -80,7 +86,7 @@ export function KarnatakaNewsTab() {
         </Select>
       </div>
 
-      {isPending && initialLoad ? (
+      {isPending ? (
         <div className="flex justify-center items-center h-96">
           <Spinner className="h-12 w-12" />
         </div>
@@ -97,11 +103,11 @@ export function KarnatakaNewsTab() {
 
           <section>
             <h2 className="mb-6 text-3xl font-bold tracking-tight font-headline">Latest News</h2>
-            {!isPending && articles.length === 0 ? (
+            {articles.length === 0 ? (
                  <div className="text-center py-16">
                     <h2 className="text-2xl font-semibold">No Articles Found</h2>
                     <p className="text-muted-foreground mt-2">
-                        Could not fetch news for {district}. This may be due to API rate limits. Your own internal articles will still appear if available.
+                        Could not fetch news for {district}. This may be due to API rate limits.
                     </p>
                 </div>
             ) : otherArticles.length > 0 ? (
@@ -111,11 +117,11 @@ export function KarnatakaNewsTab() {
                 ))}
               </div>
             ): (
-              !isPending && <p>No articles found for {district}.</p>
+              <p className="text-muted-foreground mt-4">No more articles found for {district}.</p>
             )}
           </section>
 
-          {nextPage && (
+          {nextPage && !isPending && (
             <div className="text-center">
               <Button onClick={handleLoadMore} disabled={isLoadingMore}>
                 {isLoadingMore && <Spinner className="mr-2 h-4 w-4" />}
