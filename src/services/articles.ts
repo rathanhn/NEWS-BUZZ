@@ -249,7 +249,6 @@ export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
             });
             throw permissionError;
         } else {
-            // For other server-side errors, just re-throw them
             throw serverError;
         }
     }

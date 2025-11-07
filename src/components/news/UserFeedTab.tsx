@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useTransition } from 'react';
+import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CreatePostDialog } from './CreatePostDialog';
 import { useAuth } from '@/hooks/use-auth';
 import type { Post } from '@/lib/types';
 import { getPosts } from '@/services/articles';
+import { Badge } from '../ui/badge';
+import { MapPin } from 'lucide-react';
 
 function PostCard({ post }: { post: Post }) {
   const getInitials = (name: string | null | undefined) => {
@@ -18,22 +21,41 @@ function PostCard({ post }: { post: Post }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center gap-4">
-        <Avatar>
+      <CardHeader className="flex flex-row items-start gap-4 space-y-0">
+        <Avatar className="h-10 w-10 border">
           <AvatarImage src={post.authorPhotoURL || ''} alt={post.authorName} />
           <AvatarFallback>{getInitials(post.authorName)}</AvatarFallback>
         </Avatar>
-        <div>
-          <p className="font-semibold">{post.authorName}</p>
-          <p className="text-xs text-muted-foreground">
-            {formatDistanceToNow(post.createdAt, { addSuffix: true })}
-          </p>
+        <div className="flex-1">
+          <h3 className="font-semibold text-lg">{post.title}</h3>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <p className="font-medium text-foreground">{post.authorName}</p>
+            <span>&middot;</span>
+            <p>{formatDistanceToNow(post.createdAt, { addSuffix: true })}</p>
+          </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-2">
-        <CardTitle className="text-lg">{post.title}</CardTitle>
-        <CardDescription className="whitespace-pre-wrap">{post.description}</CardDescription>
+      <CardContent className="space-y-4">
+        {post.imageUrl && (
+          <div className="relative aspect-video w-full overflow-hidden rounded-lg">
+            <Image 
+              src={post.imageUrl}
+              alt={post.title}
+              fill
+              className="object-cover"
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            />
+          </div>
+        )}
+        <p className="whitespace-pre-wrap text-sm text-foreground/90">{post.description}</p>
       </CardContent>
+       <CardFooter className="flex justify-between items-center text-xs text-muted-foreground">
+          <Badge variant="secondary">{post.category}</Badge>
+          <div className="flex items-center gap-1">
+            <MapPin className="h-3 w-3" />
+            <span>{post.location}</span>
+          </div>
+        </CardFooter>
     </Card>
   );
 }
@@ -57,7 +79,7 @@ export function UserFeedTab({ initialPosts }: { initialPosts: Post[] }) {
   }
 
   return (
-    <div className="space-y-6 mt-6">
+    <div className="space-y-6 mt-6 max-w-3xl mx-auto">
       <div className="flex justify-end">
         {user ? (
           <Button onClick={() => setDialogOpen(true)}>Create Post</Button>
@@ -66,7 +88,7 @@ export function UserFeedTab({ initialPosts }: { initialPosts: Post[] }) {
         )}
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-6">
         {posts.map(post => (
           <PostCard key={post.id} post={post} />
         ))}

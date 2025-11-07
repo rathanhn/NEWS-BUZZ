@@ -20,16 +20,14 @@ export interface UserProfile {
 
 export interface Post {
   id?: string;
-  uid?: string; // Kept for potential future use
-  authorId?: string;
-  author: string; // Will be mapped from authorName
+  authorId: string;
   authorName: string;
   authorPhotoURL: string | null;
-  content: string; // Will be mapped from description
-  description: string;
   title: string;
+  description: string;
+  category: string;
+  location: string;
+  imageUrl: string | null;
+  imagePath: string;
   createdAt: Date;
-  category?: string;
-  location?: string;
-  imageUrl?: string | null;
 }

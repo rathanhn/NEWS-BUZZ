@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -13,17 +13,26 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/lib/types';
 import { createPost } from '@/services/articles';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { karnatakaDistricts } from '@/lib/karnataka-districts';
+import { uploadToCloudinary } from '@/lib/utils';
+import { Upload } from 'lucide-react';
 
 const postSchema = z.object({
-  content: z.string().min(10, { message: 'Post must be at least 10 characters.' }).max(500, { message: 'Post cannot exceed 500 characters.' }),
+  title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
+  description: z.string().min(10, { message: 'Post must be at least 10 characters.' }).max(2000, { message: 'Post cannot exceed 2000 characters.' }),
+  category: z.string().min(1, { message: 'Please enter a category.'}),
+  location: z.string().min(1, { message: 'Please select a location.'}),
+  image: z.instanceof(File).optional(),
 });
 
 interface CreatePostDialogProps {
@@ -36,20 +45,37 @@ interface CreatePostDialogProps {
 export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: CreatePostDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof postSchema>>({
     resolver: zodResolver(postSchema),
-    defaultValues: { content: '' },
+    defaultValues: {
+      title: '',
+      description: '',
+      category: 'General',
+      location: 'Bengaluru (Bangalore) Urban',
+    },
   });
 
   async function onSubmit(values: z.infer<typeof postSchema>) {
     setIsLoading(true);
     try {
+      let imageUrl: string | null = null;
+      if (values.image) {
+        imageUrl = await uploadToCloudinary(values.image);
+      }
+
       await createPost({
-        uid: user.uid,
-        author: user.displayName || 'Anonymous',
+        authorId: user.uid,
+        authorName: user.displayName || 'Anonymous',
         authorPhotoURL: user.photoURL,
-        content: values.content,
+        title: values.title,
+        description: values.description,
+        category: values.category,
+        location: values.location,
+        imageUrl: imageUrl,
+        imagePath: '', // Keeping this as per your data structure, can be enhanced later
       });
 
       toast({
@@ -57,13 +83,12 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
         description: 'Your post has been submitted.',
       });
       form.reset();
+      setFileName(null);
       onPostCreated();
     } catch (error) {
       if (error instanceof FirestorePermissionError) {
-        // Emit the detailed error for the global listener to catch and display
         errorEmitter.emit('permission-error', error);
       } else {
-        // Handle other types of errors with a generic toast
         toast({
           variant: 'destructive',
           title: 'Uh oh! Something went wrong.',
@@ -75,9 +100,23 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
     }
   }
 
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      form.setValue('image', file);
+      setFileName(file.name);
+    }
+  };
+
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+    <Dialog open={isOpen} onOpenChange={(open) => {
+        if (!open) {
+            form.reset();
+            setFileName(null);
+        }
+        onOpenChange(open);
+    }}>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Create a New Post</DialogTitle>
           <DialogDescription>Share your news or thoughts with the community.</DialogDescription>
@@ -86,15 +125,28 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
-              name="content"
+              name="title"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Your Post</FormLabel>
+                  <FormLabel>Title</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter a catchy title for your post" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="What's happening in your area?"
+                      placeholder="What's happening in your area? Provide all the details."
                       className="resize-none"
-                      rows={5}
+                      rows={6}
                       {...field}
                     />
                   </FormControl>
@@ -102,6 +154,67 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
                 </FormItem>
               )}
             />
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Category</FormLabel>
+                    <FormControl>
+                        <Input placeholder="e.g., Event, Traffic, Local News" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                <FormField
+                control={form.control}
+                name="location"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Location (District)</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Select a district" />
+                        </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                        {karnatakaDistricts.filter(d => d !== "All").map(d => (
+                            <SelectItem key={d} value={d}>{d}</SelectItem>
+                        ))}
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            </div>
+            <FormItem>
+                <FormLabel>Image (Optional)</FormLabel>
+                <FormControl>
+                    <div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                        >
+                            <Upload className="mr-2 h-4 w-4" />
+                            Upload Image
+                        </Button>
+                        <Input 
+                            type="file" 
+                            ref={fileInputRef} 
+                            className="hidden" 
+                            onChange={handleFileChange}
+                            accept="image/png, image/jpeg, image/gif"
+                        />
+                        {fileName && <p className="text-sm text-muted-foreground mt-2">{fileName}</p>}
+                    </div>
+                </FormControl>
+                <FormMessage />
+            </FormItem>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
               <Button type="submit" disabled={isLoading}>
