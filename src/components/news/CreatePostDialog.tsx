@@ -19,8 +19,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/lib/types';
 import { createPost } from '@/services/articles';
-import { FirestorePermissionError } from '@/firebase/errors';
-import { errorEmitter } from '@/firebase/error-emitter';
 
 const postSchema = z.object({
   content: z.string().min(10, { message: 'Post must be at least 10 characters.' }).max(500, { message: 'Post cannot exceed 500 characters.' }),
@@ -42,35 +40,26 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
     defaultValues: { content: '' },
   });
 
+  // This function is now simplified. It calls createPost and handles UI state.
+  // Error handling is now managed by the global error emitter and listener.
   async function onSubmit(values: z.infer<typeof postSchema>) {
     setIsLoading(true);
-    try {
-      await createPost({
-        uid: user.uid,
-        author: user.displayName || 'Anonymous',
-        authorPhotoURL: user.photoURL,
-        content: values.content,
-      });
 
-      toast({
-        title: 'Success!',
-        description: 'Your post has been submitted.',
-      });
-      form.reset();
-      onPostCreated();
-    } catch (error: any) {
-       if (error instanceof FirestorePermissionError) {
-        errorEmitter.emit('permission-error', error);
-      } else {
-        toast({
-          variant: "destructive",
-          title: "Uh oh! Something went wrong.",
-          description: error.message || "Could not create post.",
-        });
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    createPost({
+      uid: user.uid,
+      author: user.displayName || 'Anonymous',
+      authorPhotoURL: user.photoURL,
+      content: values.content,
+    });
+    
+    // Optimistic UI update
+    toast({
+      title: 'Success!',
+      description: 'Your post has been submitted and will appear shortly.',
+    });
+    form.reset();
+    onPostCreated();
+    setIsLoading(false);
   }
 
   return (
