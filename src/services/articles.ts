@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import type { Article, Post } from '@/lib/types';
@@ -46,11 +47,10 @@ async function getFirestoreArticles(): Promise<Article[]> {
 }
 
 // --- External API Fetching ---
-
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
   const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
-  if (!apiKey) {
-    console.warn('Newsdata.io API key is not configured. Please add NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
+  if (!apiKey || apiKey === 'pub_6631bf0fb1ce4c458154123dd38540cf') {
+    console.warn('Newsdata.io API key is not configured or is a sample key. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
     return { articles: [], nextPage: null };
   }
   let url = `https://newsdata.io/api/1/latest?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en&image=1`;
@@ -91,12 +91,12 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
   }
 }
 
-
 async function getExternalArticles(query: string, page?: string): Promise<FeedResponse> {
   const newsdataResult = await fetchFromNewsdata(query, page);
   console.log(`Found ${newsdataResult.articles.length} external articles for query "${query}".`);
   return newsdataResult;
 }
+
 
 // --- Combined Feed ---
 
@@ -192,8 +192,8 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
                 location: data.location,
                 imageUrl: data.imageUrl || null,
                 imagePath: data.imagePath || '',
-                createdAt: data.createdAt.toDate(), // Convert Timestamp to Date
-            };
+                createdAt: data.createdAt.toDate().toISOString(), // Convert Timestamp to ISO String
+            } as Post;
         });
         console.log(`Successfully fetched ${posts.length} user posts.`);
         return posts;

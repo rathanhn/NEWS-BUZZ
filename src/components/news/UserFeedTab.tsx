@@ -20,6 +20,8 @@ function PostCard({ post }: { post: Post }) {
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
 
+  const createdAtDate = new Date(post.createdAt);
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-start gap-4 space-y-0">
@@ -32,7 +34,7 @@ function PostCard({ post }: { post: Post }) {
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <p className="font-medium text-foreground">{post.authorName}</p>
             <span>&middot;</span>
-            <p>{formatDistanceToNow(post.createdAt, { addSuffix: true })}</p>
+            <p>{formatDistanceToNow(createdAtDate, { addSuffix: true })}</p>
           </div>
         </div>
       </CardHeader>
@@ -61,10 +63,10 @@ function PostCard({ post }: { post: Post }) {
   );
 }
 
-export function UserFeedTab({ initialPosts }: { initialPosts: Post[] }) {
+export function UserFeedTab() {
   const { user } = useUser();
   const firestore = useFirestore();
-  const [posts, setPosts] = useState(initialPosts);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [isDialogOpen, setDialogOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 

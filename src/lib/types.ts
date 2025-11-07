@@ -33,7 +33,7 @@ export interface Post {
   location: string;
   imageUrl: string | null;
   imagePath: string;
-  createdAt: Date;
+  createdAt: string; // ISO string
 }
 
 export interface SiteSettings {
