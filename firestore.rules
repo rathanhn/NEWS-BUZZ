@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper function to check if a user is an admin
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Users can be read by anyone, but only created during signup.
+    // Users can only edit their own document.
+    match /users/{userId} {
+      allow read;
+      allow create: if request.auth != null;
+      allow update: if request.auth.uid == userId;
+      allow delete: if false;
+    }
+
+    // Posts can be read by anyone.
+    // Authenticated users can create posts.
+    // Users can only edit or delete their own posts.
+    match /posts/{postId} {
+      allow read;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth.uid == resource.data.authorId || isAdmin();
+    }
+    
+    // Settings can only be read and written by admins.
+    match /settings/{docId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
