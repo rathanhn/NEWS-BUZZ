@@ -1,3 +1,4 @@
+
 import { Suspense } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getHomepageFeed, getIndiaFeed, getPosts } from '@/services/articles';
@@ -32,9 +33,17 @@ async function getFeeds(): Promise<FeedData> {
     getIndiaFeed({}),
     getPosts(db)
   ]);
+
+  // Explicitly create a clean object to avoid circular references
   return {
-    karnataka: { articles: karnatakaResult.articles, nextPage: karnatakaResult.nextPage || null },
-    india: { articles: indiaResult.articles, nextPage: indiaResult.nextPage || null },
+    karnataka: {
+      articles: karnatakaResult.articles,
+      nextPage: karnatakaResult.nextPage || null
+    },
+    india: {
+      articles: indiaResult.articles,
+      nextPage: indiaResult.nextPage || null
+    },
     user: userPosts
   };
 }
@@ -79,3 +88,4 @@ export default async function Home() {
     </>
   );
 }
+
