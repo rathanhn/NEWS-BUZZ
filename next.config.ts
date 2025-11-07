@@ -119,6 +119,12 @@ const nextConfig: NextConfig = {
         hostname: 'organiser.org',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.hindustantimes.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
