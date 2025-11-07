@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import type { Article, Post } from '@/lib/types';
@@ -48,16 +49,13 @@ async function getFirestoreArticles(): Promise<Article[]> {
 
 // --- External API Fetching ---
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
-  const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
-  if (!apiKey || apiKey === 'YOUR_API_KEY' || apiKey.includes("b567b0db06cc4e85a75984eaf49f1db7")) { // Previous failing key
-    console.warn('Newsdata.io API key is not configured or is invalid. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
-    return { articles: [], nextPage: null };
-  }
+  const apiKey = "pub_6631bf0fb1ce4c458154123dd38540cf";
+  
   let url = `https://newsdata.io/api/1/news?apikey=${apiKey}&q=${encodeURIComponent(query)}&country=in&language=en&image=1`;
   if (page) {
     url += `&page=${page}`;
   }
-    console.log(`[LOG] Fetching articles from URL: ${url}`);
+  console.log(`[LOG] Fetching articles from URL: ${url}`);
 
   try {
     const res = await fetch(url, { cache: 'no-store' });
@@ -187,8 +185,6 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
         const querySnapshot = await getDocs(q);
         const posts: Post[] = querySnapshot.docs.map(doc => {
             const data = doc.data();
-            // This is the correct way to serialize the timestamp
-            const createdAt = (data.createdAt?.toDate() ?? new Date()).toISOString();
             return {
                 id: doc.id,
                 title: data.title,
@@ -200,7 +196,7 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
                 location: data.location,
                 imageUrl: data.imageUrl || null,
                 imagePath: data.imagePath || '',
-                createdAt: createdAt,
+                createdAt: (data.createdAt?.toDate() ?? new Date()).toISOString(),
             };
         });
         console.log(`Successfully fetched ${posts.length} user posts.`);
@@ -213,7 +209,6 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
                 operation: 'list',
              }));
         }
-        // Always return an array to prevent crashes
         return [];
     }
 }
@@ -235,8 +230,8 @@ export async function createPost(db: Firestore, postData: Omit<Post, 'id' | 'cre
         });
 
         errorEmitter.emit('permission-error', permissionError);
-        // Also re-throw the original error so the caller knows something went wrong.
         throw serverError;
     });
 }
+
 
