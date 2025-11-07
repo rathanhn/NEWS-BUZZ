@@ -135,7 +135,7 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
 }
 
 export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
-  const query = district === "All" || district === "Karnataka" ? "Karnataka" : `${district}, Karnataka`;
+  const query = district === "All" ? "Karnataka" : `${district}, Karnataka`;
   const [internal, external] = await Promise.all([
     getFirestoreArticles(),
     getExternalArticles(query),
