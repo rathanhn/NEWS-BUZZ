@@ -42,28 +42,24 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
 
   async function onSubmit(values: z.infer<typeof postSchema>) {
     setIsLoading(true);
-    try {
-      await createPost({
-        uid: user.uid,
-        author: user.displayName || 'Anonymous',
-        authorPhotoURL: user.photoURL,
-        content: values.content,
-      });
-      toast({
-        title: 'Success!',
-        description: 'Your post has been published.',
-      });
-      form.reset();
-      onPostCreated();
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Failed to Post',
-        description: error.message || 'An unexpected error occurred.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    
+    createPost({
+      uid: user.uid,
+      author: user.displayName || 'Anonymous',
+      authorPhotoURL: user.photoURL,
+      content: values.content,
+    });
+
+    // We're using optimistic updates, so we'll show success immediately.
+    // The error will be caught by our global listener if it fails.
+    toast({
+      title: 'Success!',
+      description: 'Your post has been submitted and will be published shortly.',
+    });
+    
+    setIsLoading(false);
+    form.reset();
+    onPostCreated();
   }
 
   return (

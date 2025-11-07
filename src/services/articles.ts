@@ -5,6 +5,8 @@ import type { Article, Post } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 // --- Mock Firestore Data ---
 const firestoreArticles: Article[] = [
@@ -133,7 +135,7 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
 }
 
 export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
-  const query = (district === "All" || district === "Karnataka") ? "Karnataka" : `${district}, Karnataka`;
+  const query = district === "All" ? "Karnataka" : `${district}, Karnataka`;
   const [internal, external] = await Promise.all([
     getFirestoreArticles(),
     getExternalArticles(query),
@@ -148,8 +150,14 @@ export async function getHomepageFeed(district: string = "Karnataka"): Promise<A
 }
 
 export async function getIndiaFeed(): Promise<Article[]> {
-    const articles = await getExternalArticles("India");
-    const deduplicated = combineAndDeduplicate(articles);
+    const query = "India";
+    const [internal, external] = await Promise.all([
+        getFirestoreArticles(),
+        getExternalArticles(query),
+      ]);
+    
+      const combined = [...internal, ...external];
+    const deduplicated = combineAndDeduplicate(combined);
     deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
     return deduplicated.slice(0, 20);
 }
@@ -191,10 +199,20 @@ export async function getPosts(): Promise<Post[]> {
   return posts;
 }
 
-export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>): Promise<void> {
-  const postsCollection = collection(db, 'post');
-  await addDoc(postsCollection, {
-    ...postData,
-    createdAt: serverTimestamp(),
-  });
+export function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
+    const postsCollection = collection(db, 'post');
+    const dataToSave = {
+        ...postData,
+        createdAt: serverTimestamp(),
+    };
+
+    addDoc(postsCollection, dataToSave)
+        .catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: postsCollection.path,
+                operation: 'create',
+                requestResourceData: dataToSave,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
 }
