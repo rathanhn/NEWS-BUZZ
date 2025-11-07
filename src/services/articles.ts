@@ -185,6 +185,7 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
         const querySnapshot = await getDocs(q);
         const posts: Post[] = querySnapshot.docs.map(doc => {
             const data = doc.data();
+            // Manually construct the post object to ensure serialization
             return {
                 id: doc.id,
                 title: data.title,
@@ -233,5 +234,6 @@ export async function createPost(db: Firestore, postData: Omit<Post, 'id' | 'cre
         throw serverError;
     });
 }
+
 
 
