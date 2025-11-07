@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { getHomepageFeed, getIndiaFeed, getPosts } from '@/services/articles';
+import { getPosts } from '@/services/articles';
 import { KarnatakaNewsTab } from '@/components/news/KarnatakaNewsTab';
 import { IndiaNewsTab } from '@/components/news/IndiaNewsTab';
 import { UserFeedTab } from '@/components/news/UserFeedTab';
@@ -19,9 +19,7 @@ function getDb() {
 
 export default async function Home() {
   const db = getDb();
-  // We can pre-fetch some data here to pass down to initial tabs
-  const { articles: initialKarnatakaArticles } = await getHomepageFeed({ query: "Karnataka" });
-  const { articles: initialIndiaArticles } = await getIndiaFeed({});
+  // Pre-fetch user posts for the user feed tab
   const initialPosts = await getPosts(db);
 
   return (
@@ -36,12 +34,12 @@ export default async function Home() {
           </TabsList>
           <TabsContent value="karnataka">
             <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
-              <KarnatakaNewsTab initialArticles={initialKarnatakaArticles} />
+              <KarnatakaNewsTab />
             </Suspense>
           </TabsContent>
           <TabsContent value="india">
             <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
-              <IndiaNewsTab initialArticles={initialIndiaArticles} />
+              <IndiaNewsTab />
             </Suspense>
           </TabsContent>
           <TabsContent value="user-feed">

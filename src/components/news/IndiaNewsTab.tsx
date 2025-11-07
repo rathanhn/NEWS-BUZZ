@@ -1,17 +1,25 @@
 "use client";
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import type { Article } from '@/lib/types';
 import { ArticleCard } from '@/components/ArticleCard';
 import { getIndiaFeed } from '@/services/articles';
 import { Button } from '../ui/button';
 import { Spinner } from '../ui/spinner';
 
-export function IndiaNewsTab({ initialArticles }: { initialArticles: Article[] }) {
-  const [articles, setArticles] = useState(initialArticles);
+export function IndiaNewsTab() {
+  const [articles, setArticles] = useState<Article[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    startTransition(async () => {
+      const { articles: newArticles, nextPage: newNextPage } = await getIndiaFeed({});
+      setArticles(newArticles);
+      setNextPage(newNextPage || null);
+    });
+  }, []);
 
   const handleLoadMore = () => {
     if (nextPage) {
@@ -30,6 +38,11 @@ export function IndiaNewsTab({ initialArticles }: { initialArticles: Article[] }
 
   return (
     <div className="space-y-8 mt-6">
+        {isPending && articles.length === 0 ? (
+             <div className="flex justify-center items-center h-96">
+                <Spinner className="h-12 w-12" />
+            </div>
+        ) : (
         <>
           {topStory && (
             <section className="mb-12">
@@ -42,14 +55,21 @@ export function IndiaNewsTab({ initialArticles }: { initialArticles: Article[] }
 
           <section>
             <h2 className="mb-6 text-3xl font-bold tracking-tight font-headline">More India News</h2>
-            {otherArticles.length > 0 ? (
+            {articles.length === 0 && !isPending ? (
+                 <div className="text-center py-16">
+                    <h2 className="text-2xl font-semibold">No Articles Found</h2>
+                    <p className="text-muted-foreground mt-2">
+                        Could not fetch news for India. This may be due to API rate limits. Your own internal articles will still appear if available.
+                    </p>
+                </div>
+            ) : otherArticles.length > 0 ? (
                 <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
                 {otherArticles.map((article) => (
                     <ArticleCard key={article.id} article={article} />
                 ))}
                 </div>
             ) : (
-                <p>No articles found.</p>
+                !isPending && <p>No more articles found.</p>
             )}
           </section>
 
@@ -62,6 +82,7 @@ export function IndiaNewsTab({ initialArticles }: { initialArticles: Article[] }
             </div>
           )}
         </>
+        )}
     </div>
   )
 }

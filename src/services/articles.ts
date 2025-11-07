@@ -49,7 +49,7 @@ async function getFirestoreArticles(): Promise<Article[]> {
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
   const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
   if (!apiKey) {
-    console.log('Newsdata.io API key not found. Skipping fetch.');
+    console.warn('Newsdata.io API key not found. Skipping fetch. Please add NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
     return { articles: [], nextPage: null };
   }
   let url = `https://newsdata.io/api/1/latest?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en&image=1`;
@@ -61,9 +61,9 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
     console.log(`Fetching articles from Newsdata.io for query: "${query}"`);
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) {
-        const errorBody = await res.text();
+        const errorBody = await res.json();
         console.error(`Newsdata API request failed with status ${res.status}: ${res.statusText}`, errorBody);
-        throw new Error(`Newsdata API error: ${res.statusText}`);
+        throw new Error(`Newsdata API error: ${errorBody?.results?.message || res.statusText}`);
     }
     const data = await res.json();
     console.log(`Successfully fetched ${data.results?.length || 0} articles from Newsdata.io.`);
@@ -93,7 +93,7 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
 async function fetchFromGNews(query: string, page: number = 1): Promise<Article[]> {
   const apiKey = process.env.NEXT_PUBLIC_GNEWS_API_KEY;
   if (!apiKey) {
-    console.log('GNews API key not found. Skipping fetch.');
+    console.warn('GNews API key not found. Skipping fetch. Please add NEXT_PUBLIC_GNEWS_API_KEY to your .env file.');
     return [];
   }
   
@@ -107,9 +107,9 @@ async function fetchFromGNews(query: string, page: number = 1): Promise<Article[
     console.log(`Fetching articles from GNews for query: "${query}"`);
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) {
-      const errorBody = await res.text();
+      const errorBody = await res.json();
       console.error(`GNews API request failed for URL: ${url}. Status: ${res.status}`, errorBody);
-      throw new Error(`GNews API error: ${res.statusText}`);
+      throw new Error(`GNews API error: ${errorBody?.errors?.join(', ') || res.statusText}`);
     }
     const data = await res.json();
     console.log(`Successfully fetched ${data.articles?.length || 0} articles from GNews.`);
@@ -179,8 +179,8 @@ export async function getHomepageFeed({ query = "Karnataka", page }: { query?: s
   
   deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 
-  console.log(`Returning ${deduplicated.slice(0, 20).length} articles for homepage feed.`);
-  return { articles: deduplicated.slice(0, 20), nextPage: externalResponse.nextPage };
+  console.log(`Returning ${deduplicated.length} articles for homepage feed.`);
+  return { articles: deduplicated, nextPage: externalResponse.nextPage };
 }
 
 export async function getIndiaFeed({ page }: { page?: string }): Promise<FeedResponse> {
@@ -195,8 +195,8 @@ export async function getIndiaFeed({ page }: { page?: string }): Promise<FeedRes
     console.log(`Total articles for India feed before deduplication: ${combined.length}`);
     const deduplicated = combineAndDeduplicate(combined);
     deduplicated.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-    console.log(`Returning ${deduplicated.slice(0, 20).length} articles for India feed.`);
-    return { articles: deduplicated.slice(0, 20), nextPage: externalResponse.nextPage };
+    console.log(`Returning ${deduplicated.length} articles for India feed.`);
+    return { articles: deduplicated, nextPage: externalResponse.nextPage };
 }
 
 export async function searchArticles(query: string): Promise<Article[]> {

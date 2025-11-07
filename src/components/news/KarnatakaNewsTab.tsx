@@ -2,20 +2,21 @@
 
 import { useState, useEffect, useTransition } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getHomepageFeed, getPosts } from '@/services/articles';
+import { getHomepageFeed } from '@/services/articles';
 import type { Article } from '@/lib/types';
 import { ArticleCard } from '@/components/ArticleCard';
 import { Spinner } from '@/components/ui/spinner';
 import { Button } from '../ui/button';
 import { getSettings } from '@/services/settings';
 
-export function KarnatakaNewsTab({ initialArticles }: { initialArticles: Article[] }) {
+export function KarnatakaNewsTab() {
   const [district, setDistrict] = useState('Karnataka');
-  const [articles, setArticles] = useState(initialArticles);
+  const [articles, setArticles] = useState<Article[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [districts, setDistricts] = useState<string[]>(['Karnataka']);
+  const [initialLoad, setInitialLoad] = useState(true);
 
   useEffect(() => {
     async function fetchDistricts() {
@@ -30,16 +31,20 @@ export function KarnatakaNewsTab({ initialArticles }: { initialArticles: Article
   }, []);
 
   const fetchArticles = (query: string, page?: string) => {
+    if(!page) setArticles([]); // Clear articles when query changes
+    
     startTransition(async () => {
       const { articles: newArticles, nextPage: newNextPage } = await getHomepageFeed({ query, page });
       setArticles(prev => (page ? [...prev, ...newArticles] : newArticles));
       setNextPage(newNextPage || null);
+      if (initialLoad) setInitialLoad(false);
     });
   };
 
   useEffect(() => {
     const query = district;
     fetchArticles(query);
+     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [district]);
 
   const handleLoadMore = () => {
@@ -75,7 +80,7 @@ export function KarnatakaNewsTab({ initialArticles }: { initialArticles: Article
         </Select>
       </div>
 
-      {isPending && articles.length === 0 ? (
+      {isPending && initialLoad ? (
         <div className="flex justify-center items-center h-96">
           <Spinner className="h-12 w-12" />
         </div>
@@ -92,14 +97,21 @@ export function KarnatakaNewsTab({ initialArticles }: { initialArticles: Article
 
           <section>
             <h2 className="mb-6 text-3xl font-bold tracking-tight font-headline">Latest News</h2>
-            {otherArticles.length > 0 ? (
+            {!isPending && articles.length === 0 ? (
+                 <div className="text-center py-16">
+                    <h2 className="text-2xl font-semibold">No Articles Found</h2>
+                    <p className="text-muted-foreground mt-2">
+                        Could not fetch news for {district}. This may be due to API rate limits. Your own internal articles will still appear if available.
+                    </p>
+                </div>
+            ) : otherArticles.length > 0 ? (
               <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
                 {otherArticles.map(article => (
                   <ArticleCard key={article.id} article={article} />
                 ))}
               </div>
-            ) : (
-              <p>No articles found for {district}.</p>
+            ): (
+              !isPending && <p>No articles found for {district}.</p>
             )}
           </section>
 
