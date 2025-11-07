@@ -27,50 +27,39 @@ interface FeedData {
 
 async function getFeeds(): Promise<FeedData> {
   const db = getDb();
-  let karnatakaResult: { articles: Article[]; nextPage: string | null } = { articles: [], nextPage: null };
-  let indiaResult: { articles: Article[]; nextPage: string | null } = { articles: [], nextPage: null };
-  let userPosts: Post[] = [];
+  
+  // Use allSettled to ensure that the page doesn't crash if one of the APIs fails.
+  const results = await Promise.allSettled([
+    getHomepageFeed({ query: "Karnataka" }),
+    getIndiaFeed({}),
+    getPosts(db)
+  ]);
 
-  try {
-    const results = await Promise.allSettled([
-      getHomepageFeed({ query: "Karnataka" }),
-      getIndiaFeed({}),
-      getPosts(db)
-    ]);
-
-    if (results[0].status === 'fulfilled') {
-      karnatakaResult = results[0].value;
-    } else {
-      console.error("Failed to fetch Karnataka feed:", results[0].reason);
-    }
-
-    if (results[1].status === 'fulfilled') {
-      indiaResult = results[1].value;
-    } else {
-      console.error("Failed to fetch India feed:", results[1].reason);
-    }
-
-    if (results[2].status === 'fulfilled') {
-      userPosts = results[2].value;
-    } else {
-      console.error("Failed to fetch user posts:", results[2].reason);
-    }
-
-  } catch (error) {
-     console.error("An unexpected error occurred in getFeeds:", error);
+  const karnatakaResult = results[0].status === 'fulfilled' 
+    ? results[0].value 
+    : { articles: [], nextPage: null };
+  if (results[0].status === 'rejected') {
+    console.error("Failed to fetch Karnataka feed:", results[0].reason);
   }
 
-  // Explicitly create a clean object to avoid circular references
+  const indiaResult = results[1].status === 'fulfilled'
+    ? results[1].value
+    : { articles: [], nextPage: null };
+  if (results[1].status === 'rejected') {
+     console.error("Failed to fetch India feed:", results[1].reason);
+  }
+    
+  const userPosts = results[2].status === 'fulfilled'
+    ? results[2].value
+    : [];
+  if (results[2].status === 'rejected') {
+    console.error("Failed to fetch user posts:", results[2].reason);
+  }
+
   return {
-    karnataka: {
-      articles: karnatakaResult.articles,
-      nextPage: karnatakaResult.nextPage || null
-    },
-    india: {
-      articles: indiaResult.articles,
-      nextPage: indiaResult.nextPage || null
-    },
-    user: userPosts
+    karnataka: karnatakaResult,
+    india: indiaResult,
+    user: userPosts,
   };
 }
 
