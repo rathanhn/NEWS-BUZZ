@@ -65,7 +65,7 @@ async function getFeeds(): Promise<FeedData> {
 
 
 export default async function Home() {
-  const { karnataka, india, user } = await getFeeds();
+  const { karnataka, india, user: userPosts } = await getFeeds();
 
   return (
     <>
@@ -95,7 +95,7 @@ export default async function Home() {
           </TabsContent>
           <TabsContent value="user-feed">
             <Suspense fallback={<div className="flex justify-center p-8"><Spinner /></div>}>
-              <UserFeedTab initialPosts={user} />
+              <UserFeedTab initialPosts={userPosts} />
             </Suspense>
           </TabsContent>
         </Tabs>
