@@ -1,12 +1,12 @@
 
-
 'use server';
 
 import type { Article, Post } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { collection, query, orderBy, getDocs, addDoc, serverTimestamp, type Firestore } from "firebase/firestore";
+import { collection, query, orderBy, getDocs, type Firestore, addDoc, serverTimestamp } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+
 
 interface FeedResponse {
   articles: Article[];
@@ -49,11 +49,11 @@ async function getFirestoreArticles(): Promise<Article[]> {
 // --- External API Fetching ---
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
   const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
-  if (!apiKey || apiKey === 'pub_6631bf0fb1ce4c458154123dd38540cf') {
-    console.warn('Newsdata.io API key is not configured or is a sample key. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
+  if (!apiKey || apiKey === 'YOUR_API_KEY' || apiKey === 'pub_6631bf0fb1ce4c458154123dd38540cf') {
+    console.warn('Newsdata.io API key is not configured or is the default sample. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
     return { articles: [], nextPage: null };
   }
-  let url = `https://newsdata.io/api/1/latest?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en&image=1`;
+  let url = `https://newsdata.io/api/1/news?apikey=${apiKey}&q=${encodeURIComponent(query)}&country=in&language=en&image=1`;
   if (page) {
     url += `&page=${page}`;
   }
@@ -64,7 +64,7 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
     if (!res.ok) {
         const errorBody = await res.json();
         console.error(`Newsdata API request failed with status ${res.status}:`, errorBody);
-        throw new Error(`Newsdata API error: ${errorBody?.results?.message || 'You exceeded your assigned API credits, please check your plan and billing details.'}`);
+        throw new Error(`Newsdata API error: ${errorBody?.results?.message || 'An error occurred'}`);
     }
     const data = await res.json();
     console.log(`Successfully fetched ${data.results?.length || 0} articles from Newsdata.io.`);
@@ -86,15 +86,14 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
     return { articles, nextPage: data.nextPage || null };
   } catch (error) {
     console.error("Failed to fetch from Newsdata.io:", error);
-    // Return empty array on error to prevent crashing the app
     return { articles: [], nextPage: null };
   }
 }
 
 async function getExternalArticles(query: string, page?: string): Promise<FeedResponse> {
-  const newsdataResult = await fetchFromNewsdata(query, page);
-  console.log(`Found ${newsdataResult.articles.length} external articles for query "${query}".`);
-  return newsdataResult;
+    const newsDataResult = await fetchFromNewsdata(query, page);
+    console.log(`Found ${newsDataResult.articles.length} external articles for query "${query}".`);
+    return newsDataResult;
 }
 
 
@@ -179,8 +178,6 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
         const querySnapshot = await getDocs(q);
         const posts: Post[] = querySnapshot.docs.map(doc => {
             const data = doc.data();
-            // Manually construct the object to ensure type safety and serialization.
-            // This prevents passing non-serializable data from server to client.
             return {
                 id: doc.id,
                 title: data.title,
@@ -192,49 +189,41 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
                 location: data.location,
                 imageUrl: data.imageUrl || null,
                 imagePath: data.imagePath || '',
-                createdAt: data.createdAt.toDate().toISOString(), // Convert Timestamp to ISO String
-            } as Post;
+                createdAt: (data.createdAt?.toDate() ?? new Date()).toISOString(),
+            };
         });
         console.log(`Successfully fetched ${posts.length} user posts.`);
         return posts;
     } catch (error) {
         console.error("Error fetching posts:", error);
-        if ((error as any).code === 'permission-denied') {
-             const permissionError = new FirestorePermissionError({
-                path: postsCollection.path,
+        if (error instanceof Error && error.message.includes('permission-denied')) {
+             throw new FirestorePermissionError({
+                path: 'posts',
                 operation: 'list',
-            });
-            errorEmitter.emit('permission-error', permissionError);
+             });
         }
         return [];
     }
 }
-
-
-export async function createPost(db: Firestore, postData: Omit<Post, 'createdAt' | 'id'>) {
-    const postsCollection = collection(db, 'posts');
-    const dataToSave = {
-        ...postData,
-        createdAt: serverTimestamp(),
-    };
-
-     try {
-        console.log("Creating new post in Firestore.");
-        await addDoc(postsCollection, dataToSave);
-        console.log("Successfully created new post.");
-    } catch (serverError: any) {
-        console.error("Error creating post:", serverError);
-        if (serverError.code === 'permission-denied') {
-            const permissionError = new FirestorePermissionError({
-                path: postsCollection.path,
-                operation: 'create',
-                requestResourceData: dataToSave,
-            });
-            throw permissionError;
-        } else {
-            throw serverError;
-        }
-    }
-}
-
     
+export async function createPost(db: Firestore, postData: Omit<Post, 'id' | 'createdAt'>) {
+  const postsCollection = collection(db, 'posts');
+  
+  const dataToSave = {
+      ...postData,
+      createdAt: serverTimestamp()
+  };
+
+  return addDoc(postsCollection, dataToSave)
+    .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+            path: 'posts',
+            operation: 'create',
+            requestResourceData: dataToSave,
+        });
+
+        errorEmitter.emit('permission-error', permissionError);
+        // Also re-throw the original error so the caller knows something went wrong.
+        throw serverError;
+    });
+}
