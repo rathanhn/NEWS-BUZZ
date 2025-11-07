@@ -12,6 +12,7 @@ import type { Post } from '@/lib/types';
 import { getPosts } from '@/services/articles';
 import { Badge } from '../ui/badge';
 import { MapPin } from 'lucide-react';
+import { Spinner } from '../ui/spinner';
 
 function PostCard({ post }: { post: Post }) {
   const getInitials = (name: string | null | undefined) => {
@@ -99,10 +100,13 @@ export function UserFeedTab({ initialPosts }: { initialPosts: Post[] }) {
       </div>
 
       <div className="space-y-6">
-        {posts.map(post => (
-          <PostCard key={post.id} post={post} />
-        ))}
-        {posts.length === 0 && (
+        {isPending ? (
+          <div className="flex justify-center p-8"><Spinner /></div>
+        ) : posts.length > 0 ? (
+          posts.map(post => (
+            <PostCard key={post.id} post={post} />
+          ))
+        ) : (
           <div className="text-center py-16">
             <h2 className="text-2xl font-semibold">No Posts Yet</h2>
             <p className="text-muted-foreground mt-2">

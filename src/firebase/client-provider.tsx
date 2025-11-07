@@ -2,6 +2,8 @@
 
 import { initializeFirebase } from './';
 import { FirebaseProvider } from './provider';
+import { UserProvider } from './auth/use-user';
+import React from 'react';
 
 // This is a client-only component that will be rendered in a server component.
 // We are using this to make sure that the firebase instance is only created once.
@@ -18,5 +20,9 @@ const getFirebase = () => {
 // It will also provide the firebase instance to all the children components.
 export function FirebaseClientProvider({ children }: React.PropsWithChildren) {
   const firebase = getFirebase();
-  return <FirebaseProvider {...firebase}>{children}</FirebaseProvider>;
+  return (
+    <FirebaseProvider {...firebase}>
+        {children}
+    </FirebaseProvider>
+  );
 }

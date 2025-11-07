@@ -4,7 +4,8 @@ import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getFirebaseConfig } from './config';
 
 // Re-export the hooks and providers
-export { FirebaseProvider, FirebaseClientProvider } from './client-provider';
+export { FirebaseClientProvider } from './client-provider';
+export { FirebaseProvider } from './provider';
 export { useUser } from './auth/use-user';
 export { useAuth, useFirebaseApp, useFirestore, useFirebase } from './provider';
 

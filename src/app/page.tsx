@@ -7,12 +7,22 @@ import { UserFeedTab } from '@/components/news/UserFeedTab';
 import { Spinner } from '@/components/ui/spinner';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { getFirestore } from 'firebase/firestore';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getFirebaseConfig } from '@/firebase/config';
+
+// Server-side only Firestore instance
+function getDb() {
+  const app = !getApps().length ? initializeApp(getFirebaseConfig()) : getApp();
+  return getFirestore(app);
+}
 
 export default async function Home() {
+  const db = getDb();
   // We can pre-fetch some data here to pass down to initial tabs
   const { articles: initialKarnatakaArticles } = await getHomepageFeed({ query: "Karnataka" });
   const { articles: initialIndiaArticles } = await getIndiaFeed({});
-  const initialPosts = await getPosts();
+  const initialPosts = await getPosts(db);
 
   return (
     <>
