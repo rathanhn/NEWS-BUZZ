@@ -19,6 +19,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/lib/types';
 import { createPost } from '@/services/articles';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const postSchema = z.object({
   content: z.string().min(10, { message: 'Post must be at least 10 characters.' }).max(500, { message: 'Post cannot exceed 500 characters.' }),
@@ -40,26 +42,37 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
     defaultValues: { content: '' },
   });
 
-  // This function is now simplified. It calls createPost and handles UI state.
-  // Error handling is now managed by the global error emitter and listener.
   async function onSubmit(values: z.infer<typeof postSchema>) {
     setIsLoading(true);
+    try {
+      await createPost({
+        uid: user.uid,
+        author: user.displayName || 'Anonymous',
+        authorPhotoURL: user.photoURL,
+        content: values.content,
+      });
 
-    createPost({
-      uid: user.uid,
-      author: user.displayName || 'Anonymous',
-      authorPhotoURL: user.photoURL,
-      content: values.content,
-    });
-    
-    // Optimistic UI update
-    toast({
-      title: 'Success!',
-      description: 'Your post has been submitted and will appear shortly.',
-    });
-    form.reset();
-    onPostCreated();
-    setIsLoading(false);
+      toast({
+        title: 'Success!',
+        description: 'Your post has been submitted.',
+      });
+      form.reset();
+      onPostCreated();
+    } catch (error) {
+      if (error instanceof FirestorePermissionError) {
+        // Emit the detailed error for the global listener to catch and display
+        errorEmitter.emit('permission-error', error);
+      } else {
+        // Handle other types of errors with a generic toast
+        toast({
+          variant: 'destructive',
+          title: 'Uh oh! Something went wrong.',
+          description: (error as Error).message || 'Could not submit your post.',
+        });
+      }
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (

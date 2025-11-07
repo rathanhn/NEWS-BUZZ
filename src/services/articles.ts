@@ -136,7 +136,7 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
 }
 
 export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
-  const query = (district === "All" || district === "Karnataka") ? "Karnataka" : `${district}, Karnataka`;
+  const query = district === "All" ? "Karnataka" : `${district}, Karnataka`;
   const [internal, external] = await Promise.all([
     getFirestoreArticles(),
     getExternalArticles(query),
@@ -216,8 +216,10 @@ export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
                 operation: 'create',
                 requestResourceData: dataToSave,
             });
+            // Re-throw the custom error to be caught by the client
             throw permissionError;
         } else {
+            // For other errors, throw them as is
             throw serverError;
         }
     }
