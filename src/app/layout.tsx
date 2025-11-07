@@ -6,12 +6,10 @@ import { cn } from '@/lib/utils';
 import FirebaseErrorListener from '@/components/FirebaseErrorListener';
 import { ThemeProvider } from '@/components/theme-provider';
 import { getSettings } from '@/services/settings';
-import { isAdmin } from '@/lib/admin';
 import { auth } from '@/lib/firebase';
 import { MaintenancePage } from '@/components/layout/MaintenancePage';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { UserProfile } from '@/lib/types';
 
 
 export const metadata: Metadata = {
@@ -21,9 +19,14 @@ export const metadata: Metadata = {
 
 async function checkUserRole(uid: string): Promise<string | undefined> {
     if (!uid) return undefined;
-    const userDocRef = doc(db, 'users', uid);
-    const userDoc = await getDoc(userDocRef);
-    return userDoc.exists() ? userDoc.data().role : undefined;
+    try {
+        const userDocRef = doc(db, 'users', uid);
+        const userDoc = await getDoc(userDocRef);
+        return userDoc.exists() ? userDoc.data().role : undefined;
+    } catch (error) {
+        console.error("Failed to check user role:", error);
+        return undefined;
+    }
 }
 
 export default async function RootLayout({
@@ -33,7 +36,10 @@ export default async function RootLayout({
 }>) {
   const settings = await getSettings();
   
-  // This is a workaround to get user on the server in a layout
+  // This is a workaround to get user on the server in a layout.
+  // NOTE: This does not work reliably in all server environments and may
+  // be null even for authenticated users. The client-side useAuth hook
+  // is the source of truth within components.
   const currentUser = auth.currentUser;
   const userRole = currentUser ? await checkUserRole(currentUser.uid) : undefined;
   const userIsAdmin = userRole === 'admin';
@@ -42,7 +48,9 @@ export default async function RootLayout({
     return (
         <html lang="en" suppressHydrationWarning>
             <body className={cn('font-body antialiased', 'min-h-screen bg-background font-sans')}>
-                <MaintenancePage settings={settings} />
+                <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+                    <MaintenancePage settings={settings} />
+                </ThemeProvider>
             </body>
         </html>
     )
