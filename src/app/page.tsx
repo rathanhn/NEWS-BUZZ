@@ -27,12 +27,38 @@ interface FeedData {
 
 async function getFeeds(): Promise<FeedData> {
   const db = getDb();
-  // Fetch all feeds in parallel
-  const [karnatakaResult, indiaResult, userPosts] = await Promise.all([
-    getHomepageFeed({ query: "Karnataka" }),
-    getIndiaFeed({}),
-    getPosts(db)
-  ]);
+  let karnatakaResult: { articles: Article[]; nextPage: string | null } = { articles: [], nextPage: null };
+  let indiaResult: { articles: Article[]; nextPage: string | null } = { articles: [], nextPage: null };
+  let userPosts: Post[] = [];
+
+  try {
+    const results = await Promise.allSettled([
+      getHomepageFeed({ query: "Karnataka" }),
+      getIndiaFeed({}),
+      getPosts(db)
+    ]);
+
+    if (results[0].status === 'fulfilled') {
+      karnatakaResult = results[0].value;
+    } else {
+      console.error("Failed to fetch Karnataka feed:", results[0].reason);
+    }
+
+    if (results[1].status === 'fulfilled') {
+      indiaResult = results[1].value;
+    } else {
+      console.error("Failed to fetch India feed:", results[1].reason);
+    }
+
+    if (results[2].status === 'fulfilled') {
+      userPosts = results[2].value;
+    } else {
+      console.error("Failed to fetch user posts:", results[2].reason);
+    }
+
+  } catch (error) {
+     console.error("An unexpected error occurred in getFeeds:", error);
+  }
 
   // Explicitly create a clean object to avoid circular references
   return {
@@ -47,6 +73,7 @@ async function getFeeds(): Promise<FeedData> {
     user: userPosts
   };
 }
+
 
 export default async function Home() {
   const { karnataka, india, user } = await getFeeds();
@@ -88,4 +115,3 @@ export default async function Home() {
     </>
   );
 }
-

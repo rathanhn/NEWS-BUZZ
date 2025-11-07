@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useTransition } from 'react';
@@ -92,42 +93,46 @@ export function KarnatakaNewsTab({ initialArticles, initialNextPage }: Karnataka
         </div>
       ) : (
         <>
-          {topStory && (
-            <section className="mb-12">
-              <h2 className="mb-4 text-3xl font-bold tracking-tight text-primary font-headline md:text-4xl">
-                Top Story
-              </h2>
-              <ArticleCard article={topStory} isTopStory />
-            </section>
-          )}
-
-          <section>
-            <h2 className="mb-6 text-3xl font-bold tracking-tight font-headline">Latest News</h2>
-            {articles.length === 0 ? (
+          {articles.length === 0 ? (
                  <div className="text-center py-16">
                     <h2 className="text-2xl font-semibold">No Articles Found</h2>
                     <p className="text-muted-foreground mt-2">
                         Could not fetch news for {district}. This may be due to API rate limits.
                     </p>
                 </div>
-            ) : otherArticles.length > 0 ? (
-              <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-                {otherArticles.map(article => (
-                  <ArticleCard key={article.id} article={article} />
-                ))}
-              </div>
-            ): (
-              <p className="text-muted-foreground mt-4">No more articles found for {district}.</p>
-            )}
-          </section>
+          ) : (
+            <>
+              {topStory && (
+                <section className="mb-12">
+                  <h2 className="mb-4 text-3xl font-bold tracking-tight text-primary font-headline md:text-4xl">
+                    Top Story
+                  </h2>
+                  <ArticleCard article={topStory} isTopStory />
+                </section>
+              )}
 
-          {nextPage && !isPending && (
-            <div className="text-center">
-              <Button onClick={handleLoadMore} disabled={isLoadingMore}>
-                {isLoadingMore && <Spinner className="mr-2 h-4 w-4" />}
-                Load More
-              </Button>
-            </div>
+              <section>
+                <h2 className="mb-6 text-3xl font-bold tracking-tight font-headline">Latest News</h2>
+                {otherArticles.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+                    {otherArticles.map(article => (
+                      <ArticleCard key={article.id} article={article} />
+                    ))}
+                  </div>
+                ): (
+                  <p className="text-muted-foreground mt-4">No more articles found for {district}.</p>
+                )}
+              </section>
+
+              {nextPage && !isPending && (
+                <div className="text-center">
+                  <Button onClick={handleLoadMore} disabled={isLoadingMore}>
+                    {isLoadingMore && <Spinner className="mr-2 h-4 w-4" />}
+                    Load More
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
