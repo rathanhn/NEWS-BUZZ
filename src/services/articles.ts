@@ -49,7 +49,7 @@ async function getFirestoreArticles(): Promise<Article[]> {
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
   const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
   if (!apiKey) {
-    console.warn('Newsdata.io API key not found. Skipping fetch. Please add NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
+    console.warn('Newsdata.io API key is not configured. Please add NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
     return { articles: [], nextPage: null };
   }
   let url = `https://newsdata.io/api/1/latest?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en&image=1`;
@@ -62,7 +62,7 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) {
         const errorBody = await res.json();
-        console.error(`Newsdata API request failed with status ${res.status}: ${res.statusText}`, errorBody);
+        console.error(`Newsdata API request failed with status ${res.status}:`, errorBody);
         throw new Error(`Newsdata API error: ${errorBody?.results?.message || res.statusText}`);
     }
     const data = await res.json();
@@ -93,7 +93,7 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
 async function fetchFromGNews(query: string, page: number = 1): Promise<Article[]> {
   const apiKey = process.env.NEXT_PUBLIC_GNEWS_API_KEY;
   if (!apiKey) {
-    console.warn('GNews API key not found. Skipping fetch. Please add NEXT_PUBLIC_GNEWS_API_KEY to your .env file.');
+    console.warn('GNews API key is not configured. Please add NEXT_PUBLIC_GNEWS_API_KEY to your .env file.');
     return [];
   }
   
@@ -230,6 +230,7 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
         const querySnapshot = await getDocs(q);
         const posts = querySnapshot.docs.map(doc => {
             const data = doc.data();
+            // Ensure createdAt is a serializable Date object
             return {
                 id: doc.id,
                 ...data,
