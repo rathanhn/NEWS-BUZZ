@@ -50,10 +50,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <Sidebar>
         <SidebarHeader>
           <div className="flex h-16 items-center justify-between p-2">
-            <div className="opacity-100 group-data-[collapsible=icon]:opacity-0 transition-opacity duration-200">
+            <div className="group-[[data-state=collapsed]]:opacity-0 transition-opacity duration-200">
               <Logo />
             </div>
-            <SidebarTrigger />
+            <SidebarTrigger className="hidden md:flex" />
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -63,7 +63,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <Link href={item.href}>
                   <SidebarMenuButton isActive={pathname === item.href} tooltip={item.label}>
                     <item.icon />
-                    <span>{item.label}</span>
+                    <span className="group-[[data-state=collapsed]]:opacity-0 transition-opacity duration-200">{item.label}</span>
                   </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>
