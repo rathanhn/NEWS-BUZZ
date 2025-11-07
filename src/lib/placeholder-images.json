@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "1",
+      "description": "Vidhana Soudha in Bangalore",
+      "imageUrl": "https://images.unsplash.com/photo-1494476105528-620b211f568d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxnb3Zlcm5tZW50JTIwYnVpbGRpbmd8ZW58MHx8fHwxNzYyNDQzNDAyfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "government building"
+    },
+    {
+      "id": "2",
+      "description": "Technology park in Bangalore",
+      "imageUrl": "https://images.unsplash.com/photo-1461695008884-244cb4543d74?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8bW9kZXJuJTIwYXJjaGl0ZWN0dXJlfGVufDB8fHx8MTc2MjQxOTcwNXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "modern architecture"
+    },
+    {
+      "id": "3",
+      "description": "Mysore Palace illuminated at night",
+      "imageUrl": "https://images.unsplash.com/photo-1661704250540-a6915ae0ecc4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxoaXN0b3JpYyUyMHBhbGFjZXxlbnwwfHx8fDE3NjI0OTk0OTl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "historic palace"
+    },
+    {
+      "id": "4",
+      "description": "A bustling market street in a Karnataka city",
+      "imageUrl": "https://images.unsplash.com/photo-1587279733259-26c7d2c0dba5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjaXR5JTIwbWFya2V0fGVufDB8fHx8MTc2MjUwMTc5MXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "city market"
+    },
+    {
+      "id": "5",
+      "description": "Western Ghats landscape in Karnataka",
+      "imageUrl": "https://images.unsplash.com/photo-1613075019881-f475574c236a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxtb3VudGFpbiUyMGxhbmRzY2FwZXxlbnwwfHx8fDE3NjI0NzA2NTV8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "mountain landscape"
+    },
+    {
+      "id": "6",
+      "description": "Generic news reporting concept",
+      "imageUrl": "https://images.unsplash.com/photo-1742805382153-bb4be26d6031?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxuZXdzJTIwc3R1ZGlvfGVufDB8fHx8MTc2MjQ4ODM1NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "news studio"
+    }
+  ]
 }
