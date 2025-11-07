@@ -135,7 +135,7 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
 }
 
 export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
-  const query = district === "All" ? "Karnataka" : `${district}, Karnataka`;
+  const query = district === "All" || district === "Karnataka" ? "Karnataka" : `${district}, Karnataka`;
   const [internal, external] = await Promise.all([
     getFirestoreArticles(),
     getExternalArticles(query),
@@ -199,7 +199,7 @@ export async function getPosts(): Promise<Post[]> {
   return posts;
 }
 
-export function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
+export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
     const postsCollection = collection(db, 'post');
     const dataToSave = {
         ...postData,
