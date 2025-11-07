@@ -1,3 +1,4 @@
+
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
@@ -68,6 +69,12 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'media.assettype.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'static.toiimg.com',
         port: '',
         pathname: '/**',
       },
