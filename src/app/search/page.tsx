@@ -26,7 +26,7 @@ async function SearchResults({ query }: { query: string }) {
   );
 }
 
-export default function SearchPage({
+export default async function SearchPage({
   searchParams,
 }: {
   searchParams?: { [key: string]: string | string[] | undefined };
