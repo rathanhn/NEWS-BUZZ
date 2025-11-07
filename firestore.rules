@@ -9,18 +9,18 @@ service cloud.firestore {
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Users can be read by anyone if they are an admin.
-    // Users can only edit their own document.
+    // Users can be read by themselves or by an admin.
+    // Users can only create or update their own document.
     match /users/{userId} {
-      allow read: if isAdmin();
-      allow create: if request.auth != null;
+      allow read: if request.auth.uid == userId || isAdmin();
+      allow create: if request.auth.uid == userId;
       allow update: if request.auth.uid == userId;
       allow delete: if false;
     }
 
     // Posts can be read by anyone.
     // Authenticated users can create posts.
-    // Users can only edit or delete their own posts.
+    // Users can only edit or delete their own posts, unless they are an admin.
     match /posts/{postId} {
       allow read;
       allow create: if request.auth != null;
