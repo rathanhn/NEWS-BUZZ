@@ -9,10 +9,49 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CreatePostDialog } from './CreatePostDialog';
 import { useUser, useFirestore } from '@/firebase';
 import type { Post } from '@/lib/types';
-import { getPosts } from '@/services/articles';
 import { Badge } from '../ui/badge';
 import { MapPin } from 'lucide-react';
 import { Spinner } from '../ui/spinner';
+import { collection, getDocs, orderBy, query, Firestore } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
+
+async function getPosts(db: Firestore): Promise<Post[]> {
+    const postsCollection = collection(db, 'posts');
+    const q = query(postsCollection, orderBy('createdAt', 'desc'));
+    
+    try {
+        const querySnapshot = await getDocs(q);
+        const posts: Post[] = querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                title: data.title,
+                description: data.description,
+                authorId: data.authorId,
+                authorName: data.authorName,
+                authorPhotoURL: data.authorPhotoURL,
+                category: data.category,
+                location: data.location,
+                imageUrl: data.imageUrl || null,
+                imagePath: data.imagePath || '',
+                createdAt: (data.createdAt?.toDate() ?? new Date()).toISOString(),
+            };
+        });
+        return posts;
+    } catch (error) {
+        console.error("Error fetching posts:", error);
+        if (error instanceof Error && error.message.includes('permission-denied')) {
+             errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: 'posts',
+                operation: 'list',
+             }));
+        }
+        return [];
+    }
+}
+
 
 function PostCard({ post }: { post: Post }) {
   const getInitials = (name: string | null | undefined) => {

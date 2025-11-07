@@ -8,7 +8,7 @@ import { UserFeedTab } from '@/components/news/UserFeedTab';
 import { Spinner } from '@/components/ui/spinner';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
-import type { Article, Post } from '@/lib/types';
+import type { Article } from '@/lib/types';
 
 
 interface FeedData {

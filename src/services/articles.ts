@@ -4,7 +4,7 @@
 
 import type { Article, Post } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { collection, query, orderBy, getDocs, type Firestore, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -49,8 +49,13 @@ async function getFirestoreArticles(): Promise<Article[]> {
 
 // --- External API Fetching ---
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
-  const apiKey = "pub_6631bf0fb1ce4c458154123dd38540cf";
+    const apiKey = "pub_6631bf0fb1ce4c458154123dd38540cf";
   
+  if (!apiKey || apiKey === 'pub_...') {
+    console.warn("Newsdata.io API key is not configured or is invalid. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.");
+    return { articles: [], nextPage: null };
+  }
+
   let url = `https://newsdata.io/api/1/news?apikey=${apiKey}&q=${encodeURIComponent(query)}&country=in&language=en&image=1`;
   if (page) {
     url += `&page=${page}`;
@@ -175,47 +180,8 @@ export async function searchArticles(query: string): Promise<Article[]> {
   return deduplicated.slice(0, 30);
 }
 
-// --- User Posts ---
-export async function getPosts(db: Firestore): Promise<Post[]> {
-    const postsCollection = collection(db, 'posts');
-    const q = query(postsCollection, orderBy('createdAt', 'desc'));
-    
-    try {
-        console.log("Fetching user posts from Firestore.");
-        const querySnapshot = await getDocs(q);
-        const posts: Post[] = querySnapshot.docs.map(doc => {
-            const data = doc.data();
-            // Manually construct the post object to ensure serialization
-            return {
-                id: doc.id,
-                title: data.title,
-                description: data.description,
-                authorId: data.authorId,
-                authorName: data.authorName,
-                authorPhotoURL: data.authorPhotoURL,
-                category: data.category,
-                location: data.location,
-                imageUrl: data.imageUrl || null,
-                imagePath: data.imagePath || '',
-                createdAt: (data.createdAt?.toDate() ?? new Date()).toISOString(),
-            };
-        });
-        console.log(`Successfully fetched ${posts.length} user posts.`);
-        return posts;
-    } catch (error) {
-        console.error("Error fetching posts:", error);
-        if (error instanceof Error && error.message.includes('permission-denied')) {
-             errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: 'posts',
-                operation: 'list',
-             }));
-        }
-        return [];
-    }
-}
-    
-export async function createPost(db: Firestore, postData: Omit<Post, 'id' | 'createdAt'>) {
-  const postsCollection = collection(db, 'posts');
+export async function createPost(firestore: any, postData: Omit<Post, 'id' | 'createdAt'>) {
+  const postsCollection = collection(firestore, 'posts');
   
   const dataToSave = {
       ...postData,
@@ -234,6 +200,3 @@ export async function createPost(db: Firestore, postData: Omit<Post, 'id' | 'cre
         throw serverError;
     });
 }
-
-
-
