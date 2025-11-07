@@ -42,7 +42,7 @@ async function fetchFromNewsdata(query: string): Promise<Article[]> {
     console.warn('Newsdata.io API key not found.');
     return [];
   }
-  const url = `https://newsdata.io/api/1/news?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en`;
+  const url = `https://newsdata.io/api/1/latest?apikey=${apiKey}&qInTitle=${encodeURIComponent(query)}&country=in&language=en&image=1`;
   try {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Newsdata API error: ${res.statusText}`);
