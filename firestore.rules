@@ -27,9 +27,10 @@ service cloud.firestore {
       allow update, delete: if request.auth.uid == resource.data.authorId || isAdmin();
     }
     
-    // Settings can only be read and written by admins.
+    // Settings can be read by anyone, but only written by admins.
     match /settings/{docId} {
-      allow read, write: if isAdmin();
+      allow read;
+      allow write: if isAdmin();
     }
   }
 }

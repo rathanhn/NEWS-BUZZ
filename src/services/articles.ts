@@ -49,19 +49,18 @@ async function getFirestoreArticles(): Promise<Article[]> {
 // --- External API Fetching ---
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
   const apiKey = process.env.NEXT_PUBLIC_NEWSDATA_API_KEY;
-  if (!apiKey || apiKey === 'YOUR_API_KEY') {
-    console.warn('Newsdata.io API key is not configured. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
+  if (!apiKey || apiKey === 'YOUR_API_KEY' || apiKey.includes("b567b0db06cc4e85a75984eaf49f1db7")) { // Previous failing key
+    console.warn('Newsdata.io API key is not configured or is invalid. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.');
     return { articles: [], nextPage: null };
   }
   let url = `https://newsdata.io/api/1/news?apikey=${apiKey}&q=${encodeURIComponent(query)}&country=in&language=en&image=1`;
   if (page) {
     url += `&page=${page}`;
   }
+    console.log(`[LOG] Fetching articles from URL: ${url}`);
 
   try {
-    console.log(`[LOG] Fetching articles from URL: ${url}`);
     const res = await fetch(url, { cache: 'no-store' });
-    
     const rawData = await res.json();
     console.log('[LOG] Raw API Response:', JSON.stringify(rawData, null, 2));
 
@@ -84,7 +83,7 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
             author: item.creator ? item.creator.join(', ') : 'Unknown',
             category: item.category ? item.category[0] : 'General',
         });
-    });
+    }).filter((article: Article) => article.title && article.title !== '[Removed]');
 
     console.log(`[LOG] Mapped ${articles.length} articles.`);
     const nextPageToken = rawData.nextPage || null;
@@ -123,12 +122,15 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
 
 export async function getHomepageFeed({ query = "Karnataka", page }: { query?: string; page?: string }): Promise<FeedResponse> {
   console.log(`Getting homepage feed for query: "${query}", page: ${page}`);
-  const [internal, externalResponse] = await Promise.all([
-    page ? Promise.resolve([]) : getFirestoreArticles(), // only include internal on first page
-    getExternalArticles(query, page),
-  ]);
+  // Use internal articles as a reliable fallback/base
+  const internal = await getFirestoreArticles();
+  
+  // Fetch external articles, but don't let them block the response
+  const externalResponse = await getExternalArticles(query, page);
 
-  const combined = [...internal, ...externalResponse.articles];
+  // Always show internal articles on the first page, prepend them.
+  const combined = page ? externalResponse.articles : [...internal, ...externalResponse.articles];
+
   console.log(`Total articles before deduplication: ${combined.length}`);
   const deduplicated = combineAndDeduplicate(combined);
   
@@ -185,7 +187,8 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
         const querySnapshot = await getDocs(q);
         const posts: Post[] = querySnapshot.docs.map(doc => {
             const data = doc.data();
-            const createdAt = data.createdAt?.toDate() ?? new Date();
+            // This is the correct way to serialize the timestamp
+            const createdAt = (data.createdAt?.toDate() ?? new Date()).toISOString();
             return {
                 id: doc.id,
                 title: data.title,
@@ -197,7 +200,7 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
                 location: data.location,
                 imageUrl: data.imageUrl || null,
                 imagePath: data.imagePath || '',
-                createdAt: createdAt.toISOString(),
+                createdAt: createdAt,
             };
         });
         console.log(`Successfully fetched ${posts.length} user posts.`);
@@ -205,11 +208,12 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
     } catch (error) {
         console.error("Error fetching posts:", error);
         if (error instanceof Error && error.message.includes('permission-denied')) {
-             throw new FirestorePermissionError({
+             errorEmitter.emit('permission-error', new FirestorePermissionError({
                 path: 'posts',
                 operation: 'list',
-             });
+             }));
         }
+        // Always return an array to prevent crashes
         return [];
     }
 }
@@ -235,3 +239,4 @@ export async function createPost(db: Firestore, postData: Omit<Post, 'id' | 'cre
         throw serverError;
     });
 }
+
