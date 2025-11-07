@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CreatePostDialog } from './CreatePostDialog';
 import { useAuth } from '@/hooks/use-auth';
@@ -20,18 +20,19 @@ function PostCard({ post }: { post: Post }) {
     <Card>
       <CardHeader className="flex flex-row items-center gap-4">
         <Avatar>
-          <AvatarImage src={post.authorPhotoURL || ''} alt={post.author} />
-          <AvatarFallback>{getInitials(post.author)}</AvatarFallback>
+          <AvatarImage src={post.authorPhotoURL || ''} alt={post.authorName} />
+          <AvatarFallback>{getInitials(post.authorName)}</AvatarFallback>
         </Avatar>
         <div>
-          <CardTitle className="text-base">{post.author}</CardTitle>
+          <p className="font-semibold">{post.authorName}</p>
           <p className="text-xs text-muted-foreground">
             {formatDistanceToNow(post.createdAt, { addSuffix: true })}
           </p>
         </div>
       </CardHeader>
-      <CardContent>
-        <p className="whitespace-pre-wrap">{post.content}</p>
+      <CardContent className="space-y-2">
+        <CardTitle className="text-lg">{post.title}</CardTitle>
+        <CardDescription className="whitespace-pre-wrap">{post.description}</CardDescription>
       </CardContent>
     </Card>
   );

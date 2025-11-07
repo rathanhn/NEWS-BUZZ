@@ -19,10 +19,17 @@ export interface UserProfile {
 }
 
 export interface Post {
-    id?: string;
-    uid: string;
-    author: string;
-    authorPhotoURL: string | null;
-    content: string;
-    createdAt: Date;
+  id?: string;
+  uid?: string; // Kept for potential future use
+  authorId?: string;
+  author: string; // Will be mapped from authorName
+  authorName: string;
+  authorPhotoURL: string | null;
+  content: string; // Will be mapped from description
+  description: string;
+  title: string;
+  createdAt: Date;
+  category?: string;
+  location?: string;
+  imageUrl?: string | null;
 }

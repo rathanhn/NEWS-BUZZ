@@ -117,6 +117,7 @@ async function fetchFromGNews(query: string): Promise<Article[]> {
   }
 }
 
+
 async function getExternalArticles(query: string): Promise<Article[]> {
   const [newsdata, gnews] = await Promise.all([
     fetchFromNewsdata(query),
@@ -142,7 +143,7 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
 }
 
 export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
-  const query = district === "All" ? "Karnataka" : `${district}, Karnataka`;
+  const query = district === "All" || district === "Karnataka" ? "Karnataka" : `${district}, Karnataka`;
   const [internal, external] = await Promise.all([
     getFirestoreArticles(),
     getExternalArticles(query),
@@ -190,7 +191,7 @@ export async function searchArticles(query: string): Promise<Article[]> {
 
 // --- User Posts ---
 export async function getPosts(): Promise<Post[]> {
-    const postsCollection = collection(db, 'post');
+    const postsCollection = collection(db, 'posts'); // Corrected collection name
     const q = query(postsCollection, orderBy('createdAt', 'desc'));
     
     try {
@@ -199,6 +200,8 @@ export async function getPosts(): Promise<Post[]> {
             const data = doc.data();
             return {
                 id: doc.id,
+                author: data.authorName, // Map authorName to author
+                content: data.description, // Map description to content
                 ...data,
                 createdAt: data.createdAt.toDate(),
             } as Post;
@@ -211,6 +214,7 @@ export async function getPosts(): Promise<Post[]> {
     }
 }
 
+
 export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
     const postsCollection = collection(db, 'post');
     const dataToSave = {
@@ -218,7 +222,7 @@ export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
         createdAt: serverTimestamp(),
     };
 
-    try {
+     try {
         await addDoc(postsCollection, dataToSave);
     } catch (serverError: any) {
         if (serverError.code === 'permission-denied') {
@@ -227,10 +231,8 @@ export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
                 operation: 'create',
                 requestResourceData: dataToSave,
             });
-            // Re-throw the custom error to be caught by the client
             throw permissionError;
         } else {
-            // For other errors, throw them as is
             throw serverError;
         }
     }
