@@ -1,3 +1,5 @@
+import { Timestamp } from "firebase/firestore";
+
 export interface Article {
   id: string;
   title: string;
@@ -17,6 +19,7 @@ export interface UserProfile {
   displayName: string | null;
   photoURL: string | null;
   role?: 'admin' | 'user';
+  createdAt?: Timestamp | Date;
 }
 
 export interface Post {
