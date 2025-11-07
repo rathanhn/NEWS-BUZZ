@@ -1,3 +1,4 @@
+
 'use server';
 
 import type { Article, Post } from '@/lib/types';
@@ -78,10 +79,13 @@ async function fetchFromGNews(query: string): Promise<Article[]> {
     console.warn('GNews API key not found.');
     return [];
   }
-  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(query)}&lang=en&country=in&token=${apiKey}`;
+  const url = `https://gnews.io/api/v4/search?q=${encodeURIComponent(query)}&country=in&apikey=${apiKey}`;
   try {
     const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`GNews API error: ${res.statusText}`);
+    if (!res.ok) {
+      console.error(`GNews API request failed for URL: ${url}`);
+      throw new Error(`GNews API error: ${res.statusText}`);
+    }
     const data = await res.json();
     return (data.articles || []).map((item: any, index: number): Article => {
         const placeholder = PlaceHolderImages[(index + 4) % PlaceHolderImages.length];
