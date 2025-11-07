@@ -1,4 +1,5 @@
 
+
 'use server';
 
 import type { Article, Post } from '@/lib/types';
@@ -135,7 +136,7 @@ function combineAndDeduplicate(allArticles: Article[]): Article[] {
 }
 
 export async function getHomepageFeed(district: string = "Karnataka"): Promise<Article[]> {
-  const query = district === "All" ? "Karnataka" : `${district}, Karnataka`;
+  const query = (district === "All" || district === "Karnataka") ? "Karnataka" : `${district}, Karnataka`;
   const [internal, external] = await Promise.all([
     getFirestoreArticles(),
     getExternalArticles(query),
@@ -206,17 +207,13 @@ export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
         createdAt: serverTimestamp(),
     };
     
-    try {
-        await addDoc(postsCollection, dataToSave);
-    } catch (error: any) {
-         if (error.code === 'permission-denied') {
+    addDoc(postsCollection, dataToSave)
+        .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
                 path: postsCollection.path,
                 operation: 'create',
                 requestResourceData: dataToSave,
-            } satisfies SecurityRuleContext);
-            throw permissionError;
-        }
-        throw error;
-    }
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
 }
