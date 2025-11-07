@@ -14,8 +14,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { LogOut, User as UserIcon, Shield } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { isAdmin } from '@/lib/admin';
 
 export function UserAuth() {
   const { user } = useAuth();
@@ -48,6 +49,8 @@ export function UserAuth() {
     return name[0].toUpperCase();
   };
 
+  const userIsAdmin = isAdmin(user.email);
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -72,6 +75,14 @@ export function UserAuth() {
             <span>Profile</span>
           </Link>
         </DropdownMenuItem>
+        {userIsAdmin && (
+          <DropdownMenuItem asChild>
+            <Link href="/admin">
+              <Shield className="mr-2 h-4 w-4" />
+              <span>Admin Panel</span>
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" />
