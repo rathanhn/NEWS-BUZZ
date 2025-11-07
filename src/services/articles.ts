@@ -1,3 +1,4 @@
+
 'use server';
 
 import type { Article, Post } from '@/lib/types';
@@ -63,7 +64,7 @@ async function fetchFromNewsdata(query: string, page?: string): Promise<{ articl
     if (!res.ok) {
         const errorBody = await res.json();
         console.error(`Newsdata API request failed with status ${res.status}:`, errorBody);
-        throw new Error(`Newsdata API error: ${errorBody?.results?.message || res.statusText}`);
+        throw new Error(`Newsdata API error: ${errorBody?.results?.message || 'You exceeded your assigned API credits, please check your plan and billing details.'}`);
     }
     const data = await res.json();
     console.log(`Successfully fetched ${data.results?.length || 0} articles from Newsdata.io.`);
@@ -228,14 +229,23 @@ export async function getPosts(db: Firestore): Promise<Post[]> {
     try {
         console.log("Fetching user posts from Firestore.");
         const querySnapshot = await getDocs(q);
-        const posts = querySnapshot.docs.map(doc => {
+        const posts: Post[] = querySnapshot.docs.map(doc => {
             const data = doc.data();
-            // Ensure createdAt is a serializable Date object
+            // Manually construct the object to ensure type safety and serialization.
+            // This prevents passing non-serializable data from server to client.
             return {
                 id: doc.id,
-                ...data,
-                createdAt: data.createdAt.toDate(),
-            } as Post;
+                title: data.title,
+                description: data.description,
+                authorId: data.authorId,
+                authorName: data.authorName,
+                authorPhotoURL: data.authorPhotoURL,
+                category: data.category,
+                location: data.location,
+                imageUrl: data.imageUrl || null,
+                imagePath: data.imagePath || '',
+                createdAt: data.createdAt.toDate(), // Convert Timestamp to Date
+            };
         });
         console.log(`Successfully fetched ${posts.length} user posts.`);
         return posts;
@@ -278,3 +288,5 @@ export async function createPost(db: Firestore, postData: Omit<Post, 'createdAt'
         }
     }
 }
+
+    
