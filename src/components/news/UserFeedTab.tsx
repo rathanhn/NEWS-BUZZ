@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CreatePostDialog } from './CreatePostDialog';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser, useFirestore } from '@/firebase';
 import type { Post } from '@/lib/types';
 import { getPosts } from '@/services/articles';
 import { Badge } from '../ui/badge';
@@ -61,17 +61,27 @@ function PostCard({ post }: { post: Post }) {
 }
 
 export function UserFeedTab({ initialPosts }: { initialPosts: Post[] }) {
-  const { user } = useAuth();
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [posts, setPosts] = useState(initialPosts);
   const [isDialogOpen, setDialogOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const refreshPosts = () => {
+    if (!firestore) return;
     startTransition(async () => {
-        const newPosts = await getPosts();
+        const newPosts = await getPosts(firestore);
         setPosts(newPosts);
     });
   }
+
+  useEffect(() => {
+    if (firestore) {
+      refreshPosts();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firestore]);
+
 
   const handlePostCreated = () => {
     setDialogOpen(false);

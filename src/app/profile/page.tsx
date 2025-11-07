@@ -2,12 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser, useAuth } from '@/firebase';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { updateProfile } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import { uploadToCloudinary } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,7 +23,8 @@ const profileSchema = z.object({
 });
 
 export default function ProfilePage() {
-  const { user, loading } = useAuth();
+  const { user, loading } = useUser();
+  const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isUpdating, setIsUpdating] = useState(false);
@@ -52,7 +52,7 @@ export default function ProfilePage() {
   }, [user, loading, router, form]);
 
   async function onSubmit(values: z.infer<typeof profileSchema>) {
-    if (!auth.currentUser) return;
+    if (!auth?.currentUser) return;
 
     setIsUpdating(true);
     try {
@@ -82,7 +82,7 @@ export default function ProfilePage() {
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file && auth.currentUser) {
+    if (file && auth?.currentUser) {
       setIsUploading(true);
       try {
         const imageUrl = await uploadToCloudinary(file);
@@ -174,7 +174,7 @@ export default function ProfilePage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={isUpdating}>
+              <Button type="submit" disabled={isUpdating || !auth}>
                 {isUpdating && <Spinner className="mr-2 h-4 w-4" />}
                 Save Changes
               </Button>

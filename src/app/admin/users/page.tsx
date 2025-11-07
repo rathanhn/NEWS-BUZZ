@@ -2,22 +2,24 @@
 
 import { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import type { UserProfile } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Spinner } from '@/components/ui/spinner';
+import { useFirestore } from '@/firebase';
 
 export default function AdminUsersPage() {
+  const firestore = useFirestore();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!firestore) return;
     async function fetchUsers() {
       try {
-        const usersCollection = collection(db, 'users');
+        const usersCollection = collection(firestore, 'users');
         const querySnapshot = await getDocs(usersCollection);
         const usersData = querySnapshot.docs.map(doc => doc.data() as UserProfile);
         setUsers(usersData);
@@ -28,7 +30,7 @@ export default function AdminUsersPage() {
       }
     }
     fetchUsers();
-  }, []);
+  }, [firestore]);
 
   const getInitials = (name: string | null | undefined) => {
     if (!name) return 'U';

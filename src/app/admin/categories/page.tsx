@@ -18,13 +18,13 @@ import {
   getDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { Spinner } from '@/components/ui/spinner';
 import { X } from 'lucide-react';
-
-const settingsDocRef = doc(db, 'settings', 'global');
+import { useFirestore } from '@/firebase';
 
 export default function AdminCategoriesPage() {
+  const firestore = useFirestore();
+  const [settingsDocRef, setSettingsDocRef] = useState<any>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState('');
   const [loading, setLoading] = useState(true);
@@ -32,7 +32,15 @@ export default function AdminCategoriesPage() {
   const { toast } = useToast();
 
   useEffect(() => {
+    if (firestore) {
+      setSettingsDocRef(doc(firestore, 'settings', 'global'));
+    }
+  }, [firestore]);
+
+
+  useEffect(() => {
     async function fetchCategories() {
+      if (!settingsDocRef) return;
       try {
         const docSnap = await getDoc(settingsDocRef);
         if (docSnap.exists()) {
@@ -50,10 +58,10 @@ export default function AdminCategoriesPage() {
       }
     }
     fetchCategories();
-  }, [toast]);
+  }, [settingsDocRef, toast]);
 
   const handleAddCategory = async () => {
-    if (!newCategory.trim()) {
+    if (!newCategory.trim() || !settingsDocRef) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -85,6 +93,7 @@ export default function AdminCategoriesPage() {
   };
 
   const handleDeleteCategory = async (categoryToDelete: string) => {
+    if (!settingsDocRef) return;
     setIsUpdating(true);
     try {
       await updateDoc(settingsDocRef, {

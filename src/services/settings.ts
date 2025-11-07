@@ -1,14 +1,23 @@
 'use server';
 
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { doc, getDoc, getFirestore } from 'firebase/firestore';
 import type { SiteSettings } from '@/lib/types';
 import { unstable_cache as cache } from 'next/cache';
 import { karnatakaDistricts } from '@/lib/karnataka-districts';
+import { initializeApp, getApp, getApps } from 'firebase/app';
+import { getFirebaseConfig } from '@/firebase/config';
+
+// This is a server-side only file. We initialize a temporary app here
+// to fetch settings for server components.
+function getDb() {
+  const app = !getApps().length ? initializeApp(getFirebaseConfig()) : getApp();
+  return getFirestore(app);
+}
 
 export const getSettings = cache(
   async (): Promise<SiteSettings> => {
     try {
+      const db = getDb();
       const settingsDocRef = doc(db, 'settings', 'global');
       const docSnap = await getDoc(settingsDocRef);
 

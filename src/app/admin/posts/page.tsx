@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import type { Post } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,15 +9,18 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format } from 'date-fns';
 import { Spinner } from '@/components/ui/spinner';
+import { useFirestore } from '@/firebase';
 
 export default function AdminPostsPage() {
+  const firestore = useFirestore();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!firestore) return;
     async function fetchPosts() {
       try {
-        const postsCollection = collection(db, 'posts');
+        const postsCollection = collection(firestore, 'posts');
         const q = query(postsCollection, orderBy('createdAt', 'desc'));
         const querySnapshot = await getDocs(q);
         const postsData = querySnapshot.docs.map(doc => {
@@ -37,7 +39,7 @@ export default function AdminPostsPage() {
       }
     }
     fetchPosts();
-  }, []);
+  }, [firestore]);
 
   const getInitials = (name: string | null | undefined) => {
     if (!name) return 'U';

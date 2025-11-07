@@ -2,8 +2,7 @@
 
 import type { Article, Post } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { db } from '@/lib/firebase';
-import { collection, query, orderBy, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, query, orderBy, getDocs, addDoc, serverTimestamp, type Firestore } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -202,7 +201,7 @@ export async function searchArticles(query: string): Promise<Article[]> {
 }
 
 // --- User Posts ---
-export async function getPosts(): Promise<Post[]> {
+export async function getPosts(db: Firestore): Promise<Post[]> {
     const postsCollection = collection(db, 'posts');
     const q = query(postsCollection, orderBy('createdAt', 'desc'));
     
@@ -231,7 +230,7 @@ export async function getPosts(): Promise<Post[]> {
 }
 
 
-export async function createPost(postData: Omit<Post, 'createdAt' | 'id'>) {
+export async function createPost(db: Firestore, postData: Omit<Post, 'createdAt' | 'id'>) {
     const postsCollection = collection(db, 'posts');
     const dataToSave = {
         ...postData,

@@ -15,22 +15,30 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { doc, getDoc, setDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { Spinner } from '@/components/ui/spinner';
 import type { SiteSettings } from '@/lib/types';
 import { X } from 'lucide-react';
-
-const settingsDocRef = doc(db, 'settings', 'global');
+import { useFirestore } from '@/firebase';
 
 function DistrictManagement() {
+  const firestore = useFirestore();
+  const [settingsDocRef, setSettingsDocRef] = useState<any>(null);
   const [districts, setDistricts] = useState<string[]>([]);
   const [newDistrict, setNewDistrict] = useState('');
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const { toast } = useToast();
 
+   useEffect(() => {
+    if (firestore) {
+      setSettingsDocRef(doc(firestore, 'settings', 'global'));
+    }
+  }, [firestore]);
+
+
   useEffect(() => {
     async function fetchDistricts() {
+      if (!settingsDocRef) return;
       setLoading(true);
       try {
         const docSnap = await getDoc(settingsDocRef);
@@ -49,10 +57,10 @@ function DistrictManagement() {
       }
     }
     fetchDistricts();
-  }, [toast]);
+  }, [settingsDocRef, toast]);
 
   const handleAddDistrict = async () => {
-    if (!newDistrict.trim()) {
+    if (!newDistrict.trim() || !settingsDocRef) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -82,6 +90,7 @@ function DistrictManagement() {
   };
 
   const handleDeleteDistrict = async (districtToDelete: string) => {
+    if (!settingsDocRef) return;
     setIsUpdating(true);
     try {
       await setDoc(settingsDocRef, { districts: arrayRemove(districtToDelete) }, { merge: true });
@@ -156,6 +165,8 @@ function DistrictManagement() {
 
 
 export default function AdminSettingsPage() {
+  const firestore = useFirestore();
+  const [settingsDocRef, setSettingsDocRef] = useState<any>(null);
   const [settings, setSettings] = useState<SiteSettings>({
     maintenanceMode: false,
     siteTitle: 'Karnataka News Buzz',
@@ -165,8 +176,15 @@ export default function AdminSettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
+   useEffect(() => {
+    if (firestore) {
+      setSettingsDocRef(doc(firestore, 'settings', 'global'));
+    }
+  }, [firestore]);
+
   useEffect(() => {
     async function fetchSettings() {
+       if (!settingsDocRef) return;
       try {
         const docSnap = await getDoc(settingsDocRef);
         if (docSnap.exists()) {
@@ -184,9 +202,10 @@ export default function AdminSettingsPage() {
       }
     }
     fetchSettings();
-  }, [toast]);
+  }, [settingsDocRef, toast]);
 
   const handleSave = async () => {
+    if (!settingsDocRef) return;
     setIsSaving(true);
     try {
       await setDoc(settingsDocRef, { 

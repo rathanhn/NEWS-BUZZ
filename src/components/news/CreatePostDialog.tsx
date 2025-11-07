@@ -26,6 +26,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { uploadToCloudinary } from '@/lib/utils';
 import { Upload } from 'lucide-react';
 import { getSettings } from '@/services/settings';
+import { useFirestore } from '@/firebase';
 
 const postSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
@@ -46,6 +47,7 @@ interface CreatePostDialogProps {
 }
 
 export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: CreatePostDialogProps) {
+  const firestore = useFirestore();
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -89,6 +91,7 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
   }, [isOpen, form]);
 
   async function onSubmit(values: z.infer<typeof postSchema>) {
+    if (!firestore) return;
     setIsLoading(true);
     try {
       let imageUrl: string | null = null;
@@ -96,7 +99,7 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
         imageUrl = await uploadToCloudinary(values.image);
       }
 
-      await createPost({
+      await createPost(firestore, {
         authorId: user.uid,
         authorName: user.displayName || 'Anonymous',
         authorPhotoURL: user.photoURL,
@@ -261,7 +264,7 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isLoading}>
+              <Button type="submit" disabled={isLoading || !firestore}>
                 {isLoading && <Spinner className="mr-2 h-4 w-4" />}
                 Post
               </Button>

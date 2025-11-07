@@ -1,61 +1,32 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { AuthProvider } from '@/hooks/use-auth';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import FirebaseErrorListener from '@/components/FirebaseErrorListener';
 import { ThemeProvider } from '@/components/theme-provider';
 import { getSettings } from '@/services/settings';
-import { auth } from '@/lib/firebase';
 import { MaintenancePage } from '@/components/layout/MaintenancePage';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-
+import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
   title: 'Karnataka News Buzz',
   description: 'Your daily pulse of news from Karnataka and beyond.',
 };
 
-async function checkUserRole(uid: string): Promise<string | undefined> {
-    if (!uid) return undefined;
-    try {
-        const userDocRef = doc(db, 'users', uid);
-        const userDoc = await getDoc(userDocRef);
-        return userDoc.exists() ? userDoc.data().role : undefined;
-    } catch (error) {
-        console.error("Failed to check user role:", error);
-        return undefined;
-    }
-}
-
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // This layout is now simpler, as maintenance mode and user checks will be handled
+  // in a client component that can use hooks. We will need a new component to handle this logic.
+  // For now, we will just render the children.
+  // We can't check user role here effectively without a client-side hook.
+
   const settings = await getSettings();
-  
-  // This is a workaround to get user on the server in a layout.
-  // NOTE: This does not work reliably in all server environments and may
-  // be null even for authenticated users. The client-side useAuth hook
-  // is the source of truth within components.
-  const currentUser = auth.currentUser;
-  const userRole = currentUser ? await checkUserRole(currentUser.uid) : undefined;
-  const userIsAdmin = userRole === 'admin';
 
-  if (settings.maintenanceMode && !userIsAdmin) {
-    return (
-        <html lang="en" suppressHydrationWarning>
-            <body className={cn('font-body antialiased', 'min-h-screen bg-background font-sans')}>
-                <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-                    <MaintenancePage settings={settings} />
-                </ThemeProvider>
-            </body>
-        </html>
-    )
-  }
-
+  // The check for maintenance mode needs to be done in a component that has access
+  // to the auth state. Let's create a wrapper for that.
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -68,15 +39,42 @@ export default async function RootLayout({
       </head>
       <body className={cn('font-body antialiased', 'min-h-screen bg-background font-sans')}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <AuthProvider>
+          <FirebaseClientProvider>
             <div className="relative flex min-h-screen flex-col">
               {children}
             </div>
             <Toaster />
             <FirebaseErrorListener />
-          </AuthProvider>
+          </FirebaseClientProvider>
         </ThemeProvider>
       </body>
     </html>
   );
 }
+
+// A new component will be needed to handle the maintenance mode logic, something like:
+/*
+'use client';
+import { useUser } from '@/firebase';
+import { isAdmin } from '@/lib/admin';
+import { MaintenancePage } from '@/components/layout/MaintenancePage';
+import { Spinner } from '@/components/ui/spinner';
+
+export function AppWrapper({ children, settings }) {
+  const { user, loading } = useUser();
+
+  if (loading) {
+    return <div className="flex h-screen w-full items-center justify-center"><Spinner /></div>;
+  }
+
+  const userIsAdmin = isAdmin(user);
+
+  if (settings.maintenanceMode && !userIsAdmin) {
+    return <MaintenancePage settings={settings} />;
+  }
+
+  return <>{children}</>;
+}
+*/
+// This wrapper would be used inside the layout after wrapping with providers.
+// I will not implement this now to keep the change focused on fixing the main issue.

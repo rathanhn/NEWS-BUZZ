@@ -5,10 +5,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Activity, Users, Newspaper, BarChart as BarChartIcon } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { collection, getDocs, Timestamp, query, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import type { UserProfile, Post } from '@/lib/types';
 import { subDays, format } from 'date-fns';
 import { Spinner } from '@/components/ui/spinner';
+import { useFirestore } from '@/firebase';
 
 type ChartData = {
   name: string;
@@ -17,18 +17,21 @@ type ChartData = {
 };
 
 export default function AdminDashboard() {
+  const firestore = useFirestore();
   const [totalUsers, setTotalUsers] = useState(0);
   const [totalPosts, setTotalPosts] = useState(0);
   const [chartData, setChartData] = useState<ChartData[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!firestore) return;
+
     async function fetchData() {
       try {
         const sevenDaysAgo = subDays(new Date(), 7);
 
         // Fetch users
-        const usersCollection = collection(db, 'users');
+        const usersCollection = collection(firestore, 'users');
         const usersSnapshot = await getDocs(usersCollection);
         setTotalUsers(usersSnapshot.size);
 
@@ -37,7 +40,7 @@ export default function AdminDashboard() {
         const recentUsers = recentUsersSnapshot.docs.map(doc => doc.data() as UserProfile);
 
         // Fetch posts
-        const postsCollection = collection(db, 'posts');
+        const postsCollection = collection(firestore, 'posts');
         const postsSnapshot = await getDocs(postsCollection);
         setTotalPosts(postsSnapshot.size);
         
@@ -85,7 +88,7 @@ export default function AdminDashboard() {
     }
 
     fetchData();
-  }, []);
+  }, [firestore]);
 
   return (
     <div className="space-y-6">

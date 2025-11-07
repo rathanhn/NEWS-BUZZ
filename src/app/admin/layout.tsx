@@ -14,7 +14,7 @@ import {
   SidebarInset,
 } from '@/components/ui/sidebar';
 import { LayoutDashboard, Users, Newspaper, Tag, Settings } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { isAdmin } from '@/lib/admin';
 import { Logo } from '@/components/Logo';
 import { Spinner } from '@/components/ui/spinner';
@@ -29,7 +29,7 @@ const adminNavItems = [
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading } = useUser();
   const pathname = usePathname();
 
   if (loading) {
