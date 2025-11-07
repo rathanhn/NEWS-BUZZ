@@ -4,6 +4,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { SiteSettings } from '@/lib/types';
 import { unstable_cache as cache } from 'next/cache';
+import { karnatakaDistricts } from '@/lib/karnataka-districts';
 
 export const getSettings = cache(
   async (): Promise<SiteSettings> => {
@@ -12,7 +13,15 @@ export const getSettings = cache(
       const docSnap = await getDoc(settingsDocRef);
 
       if (docSnap.exists()) {
-        return docSnap.data() as SiteSettings;
+        const data = docSnap.data();
+        // Ensure default values are present if they are missing from Firestore
+        return {
+          maintenanceMode: data.maintenanceMode ?? false,
+          siteTitle: data.siteTitle ?? 'Karnataka News Buzz',
+          adminContact: data.adminContact ?? '',
+          postCategories: data.postCategories ?? ['General', 'Events', 'Traffic', 'Local News', 'Politics', 'Technology'],
+          districts: data.districts ?? karnatakaDistricts.filter(d => d !== "All"),
+        };
       } else {
         // Return default settings if the document doesn't exist
         return {
@@ -20,6 +29,7 @@ export const getSettings = cache(
           siteTitle: 'Karnataka News Buzz',
           adminContact: '',
           postCategories: ['General', 'Events', 'Traffic', 'Local News', 'Politics', 'Technology'],
+          districts: karnatakaDistricts.filter(d => d !== "All"),
         };
       }
     } catch (error) {
@@ -30,6 +40,7 @@ export const getSettings = cache(
         siteTitle: 'Karnataka News Buzz',
         adminContact: '',
         postCategories: ['General', 'Events', 'Traffic', 'Local News', 'Politics', 'Technology'],
+        districts: karnatakaDistricts.filter(d => d !== "All"),
       };
     }
   },

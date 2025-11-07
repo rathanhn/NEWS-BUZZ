@@ -41,4 +41,5 @@ export interface SiteSettings {
   siteTitle: string;
   adminContact: string;
   postCategories?: string[];
+  districts?: string[];
 }

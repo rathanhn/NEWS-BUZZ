@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,16 +23,18 @@ import type { UserProfile } from '@/lib/types';
 import { createPost } from '@/services/articles';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { karnatakaDistricts } from '@/lib/karnataka-districts';
 import { uploadToCloudinary } from '@/lib/utils';
 import { Upload } from 'lucide-react';
 import { getSettings } from '@/services/settings';
 
 const postSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
-  description: z.string().min(10, { message: 'Post must be at least 10 characters.' }).max(2000, { message: 'Post cannot exceed 2000 characters.' }),
-  category: z.string().min(1, { message: 'Please select a category.'}),
-  location: z.string().min(1, { message: 'Please select a location.'}),
+  description: z
+    .string()
+    .min(10, { message: 'Post must be at least 10 characters.' })
+    .max(2000, { message: 'Post cannot exceed 2000 characters.' }),
+  category: z.string().min(1, { message: 'Please select a category.' }),
+  location: z.string().min(1, { message: 'Please select a location.' }),
   image: z.instanceof(File).optional(),
 });
 
@@ -49,7 +51,8 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [postCategories, setPostCategories] = useState<string[]>([]);
-  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [districts, setDistricts] = useState<string[]>([]);
+  const [loadingSettings, setLoadingSettings] = useState(true);
 
   const form = useForm<z.infer<typeof postSchema>>({
     resolver: zodResolver(postSchema),
@@ -57,28 +60,32 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
       title: '',
       description: '',
       category: '',
-      location: 'Bengaluru (Bangalore) Urban',
+      location: '',
     },
   });
 
   useEffect(() => {
-    async function fetchCategories() {
+    async function fetchSettings() {
       if (isOpen) {
-        setLoadingCategories(true);
+        setLoadingSettings(true);
         try {
           const settings = await getSettings();
           setPostCategories(settings.postCategories || []);
+          setDistricts(settings.districts || []);
           if (settings.postCategories && settings.postCategories.length > 0) {
             form.setValue('category', settings.postCategories[0]);
           }
+          if (settings.districts && settings.districts.length > 0) {
+             form.setValue('location', settings.districts[0]);
+          }
         } catch (error) {
-          console.error("Failed to fetch post categories", error);
+          console.error('Failed to fetch post settings', error);
         } finally {
-          setLoadingCategories(false);
+          setLoadingSettings(false);
         }
       }
     }
-    fetchCategories();
+    fetchSettings();
   }, [isOpen, form]);
 
   async function onSubmit(values: z.infer<typeof postSchema>) {
@@ -132,13 +139,16 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => {
+    <Dialog
+      open={isOpen}
+      onOpenChange={open => {
         if (!open) {
-            form.reset();
-            setFileName(null);
+          form.reset();
+          setFileName(null);
         }
         onOpenChange(open);
-    }}>
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Create a New Post</DialogTitle>
@@ -177,78 +187,80 @@ export function CreatePostDialog({ user, isOpen, onOpenChange, onPostCreated }: 
                 </FormItem>
               )}
             />
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
                 control={form.control}
                 name="category"
                 render={({ field }) => (
-                    <FormItem>
+                  <FormItem>
                     <FormLabel>Category</FormLabel>
-                     <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                        <FormControl>
-                        <SelectTrigger disabled={loadingCategories}>
-                            <SelectValue placeholder={loadingCategories ? "Loading..." : "Select a category"} />
+                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger disabled={loadingSettings}>
+                          <SelectValue placeholder={loadingSettings ? 'Loading...' : 'Select a category'} />
                         </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
+                      </FormControl>
+                      <SelectContent>
                         {postCategories.map(d => (
-                            <SelectItem key={d} value={d}>{d}</SelectItem>
+                          <SelectItem key={d} value={d}>
+                            {d}
+                          </SelectItem>
                         ))}
-                        </SelectContent>
+                      </SelectContent>
                     </Select>
                     <FormMessage />
-                    </FormItem>
+                  </FormItem>
                 )}
-                />
-                <FormField
+              />
+              <FormField
                 control={form.control}
                 name="location"
                 render={({ field }) => (
-                    <FormItem>
+                  <FormItem>
                     <FormLabel>Location (District)</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                        <SelectTrigger>
-                            <SelectValue placeholder="Select a district" />
+                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger disabled={loadingSettings}>
+                          <SelectValue placeholder={loadingSettings ? 'Loading...' : 'Select a district'} />
                         </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                        {karnatakaDistricts.filter(d => d !== "All").map(d => (
-                            <SelectItem key={d} value={d}>{d}</SelectItem>
+                      </FormControl>
+                      <SelectContent>
+                        {districts.map(d => (
+                          <SelectItem key={d} value={d}>
+                            {d}
+                          </SelectItem>
                         ))}
-                        </SelectContent>
+                      </SelectContent>
                     </Select>
                     <FormMessage />
-                    </FormItem>
+                  </FormItem>
                 )}
-                />
+              />
             </div>
             <FormItem>
-                <FormLabel>Image (Optional)</FormLabel>
-                <FormControl>
-                    <div>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => fileInputRef.current?.click()}
-                        >
-                            <Upload className="mr-2 h-4 w-4" />
-                            Upload Image
-                        </Button>
-                        <Input 
-                            type="file" 
-                            ref={fileInputRef} 
-                            className="hidden" 
-                            onChange={handleFileChange}
-                            accept="image/png, image/jpeg, image/gif"
-                        />
-                        {fileName && <p className="text-sm text-muted-foreground mt-2">{fileName}</p>}
-                    </div>
-                </FormControl>
-                <FormMessage />
+              <FormLabel>Image (Optional)</FormLabel>
+              <FormControl>
+                <div>
+                  <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
+                    <Upload className="mr-2 h-4 w-4" />
+                    Upload Image
+                  </Button>
+                  <Input
+                    type="file"
+                    ref={fileInputRef}
+                    className="hidden"
+                    onChange={handleFileChange}
+                    accept="image/png, image/jpeg, image/gif"
+                  />
+                  {fileName && <p className="text-sm text-muted-foreground mt-2">{fileName}</p>}
+                </div>
+              </FormControl>
+              <FormMessage />
             </FormItem>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
               <Button type="submit" disabled={isLoading}>
                 {isLoading && <Spinner className="mr-2 h-4 w-4" />}
                 Post

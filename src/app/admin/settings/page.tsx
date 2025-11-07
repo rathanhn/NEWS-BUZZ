@@ -1,18 +1,159 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Spinner } from '@/components/ui/spinner';
 import type { SiteSettings } from '@/lib/types';
+import { X } from 'lucide-react';
 
 const settingsDocRef = doc(db, 'settings', 'global');
+
+function DistrictManagement() {
+  const [districts, setDistricts] = useState<string[]>([]);
+  const [newDistrict, setNewDistrict] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    async function fetchDistricts() {
+      setLoading(true);
+      try {
+        const docSnap = await getDoc(settingsDocRef);
+        if (docSnap.exists()) {
+          setDistricts(docSnap.data().districts || []);
+        }
+      } catch (error) {
+        console.error('Error fetching districts:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Could not fetch districts.',
+        });
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchDistricts();
+  }, [toast]);
+
+  const handleAddDistrict = async () => {
+    if (!newDistrict.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'District name cannot be empty.',
+      });
+      return;
+    }
+    setIsUpdating(true);
+    try {
+      await setDoc(settingsDocRef, { districts: arrayUnion(newDistrict.trim()) }, { merge: true });
+      setDistricts([...districts, newDistrict.trim()]);
+      setNewDistrict('');
+      toast({
+        title: 'Success',
+        description: 'District added successfully.',
+      });
+    } catch (error) {
+      console.error('Error adding district:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not add district.',
+      });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleDeleteDistrict = async (districtToDelete: string) => {
+    setIsUpdating(true);
+    try {
+      await setDoc(settingsDocRef, { districts: arrayRemove(districtToDelete) }, { merge: true });
+      setDistricts(districts.filter((dist) => dist !== districtToDelete));
+      toast({
+        title: 'Success',
+        description: 'District deleted successfully.',
+      });
+    } catch (error) {
+      console.error('Error deleting district:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not delete district.',
+      });
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  return (
+      <Card>
+        <CardHeader>
+          <CardTitle>State/District Management</CardTitle>
+          <CardDescription>
+            Manage the list of states or districts used in the application.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="flex justify-center items-center py-8">
+              <Spinner />
+            </div>
+          ) : (
+             <div className="space-y-6">
+              <div className="flex w-full max-w-sm items-center space-x-2">
+                <Input
+                  type="text"
+                  placeholder="New district name"
+                  value={newDistrict}
+                  onChange={(e) => setNewDistrict(e.target.value)}
+                  disabled={isUpdating}
+                />
+                <Button onClick={handleAddDistrict} disabled={isUpdating}>
+                  {isUpdating ? <Spinner /> : 'Add'}
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                  <h4 className="font-medium">Existing Districts</h4>
+                  <div className="flex flex-wrap gap-2">
+                      {districts.length > 0 ? (
+                          districts.map((dist) => (
+                              <div key={dist} className="flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1 text-sm text-secondary-foreground">
+                                  <span>{dist}</span>
+                                  <button onClick={() => handleDeleteDistrict(dist)} disabled={isUpdating} className="rounded-full text-muted-foreground hover:text-foreground">
+                                      <X className="h-4 w-4" />
+                                  </button>
+                              </div>
+                          ))
+                      ) : (
+                          <p className="text-sm text-muted-foreground">No districts found.</p>
+                      )}
+                  </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+  );
+}
+
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<SiteSettings>({
@@ -48,7 +189,11 @@ export default function AdminSettingsPage() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await setDoc(settingsDocRef, settings, { merge: true });
+      await setDoc(settingsDocRef, { 
+        siteTitle: settings.siteTitle,
+        adminContact: settings.adminContact,
+        maintenanceMode: settings.maintenanceMode,
+      }, { merge: true });
       toast({
         title: 'Settings Saved',
         description: 'Your changes have been successfully saved.',
@@ -120,18 +265,8 @@ export default function AdminSettingsPage() {
             </Button>
         </CardFooter>
       </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>State/District Management</CardTitle>
-          <CardDescription>
-            Manage the list of states or districts used in the application.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p>State and district management interface coming soon...</p>
-        </CardContent>
-      </Card>
+      
+      <DistrictManagement />
     </div>
   );
 }
