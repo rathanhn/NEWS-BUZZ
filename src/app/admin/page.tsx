@@ -27,28 +27,35 @@ export default function AdminDashboard() {
     if (!firestore) return;
 
     async function fetchData() {
+      console.log('[Dashboard] Fetching data...');
       try {
         const sevenDaysAgo = subDays(new Date(), 7);
+        console.log(`[Dashboard] Date range starts from: ${sevenDaysAgo.toISOString()}`);
 
         // Fetch users
         const usersCollection = collection(firestore, 'users');
         const usersSnapshot = await getDocs(usersCollection);
         setTotalUsers(usersSnapshot.size);
+        console.log(`[Dashboard] Fetched total users: ${usersSnapshot.size}`);
 
         const recentUsersQuery = query(usersCollection, where('createdAt', '>=', Timestamp.fromDate(sevenDaysAgo)));
         const recentUsersSnapshot = await getDocs(recentUsersQuery);
         const recentUsers = recentUsersSnapshot.docs.map(doc => doc.data() as UserProfile);
+        console.log(`[Dashboard] Fetched recent users (last 7 days): ${recentUsers.length}`);
 
         // Fetch posts
         const postsCollection = collection(firestore, 'posts');
         const postsSnapshot = await getDocs(postsCollection);
         setTotalPosts(postsSnapshot.size);
+        console.log(`[Dashboard] Fetched total posts: ${postsSnapshot.size}`);
         
         const recentPostsQuery = query(postsCollection, where('createdAt', '>=', Timestamp.fromDate(sevenDaysAgo)));
         const recentPostsSnapshot = await getDocs(recentPostsQuery);
         const recentPosts = recentPostsSnapshot.docs.map(doc => ({...doc.data(), createdAt: doc.data().createdAt.toDate()}) as Post);
+        console.log(`[Dashboard] Fetched recent posts (last 7 days): ${recentPosts.length}`);
 
         // Process data for chart
+        console.log('[Dashboard] Processing data for activity chart...');
         const dailyData: { [key: string]: { users: number; posts: number } } = {};
         for (let i = 6; i >= 0; i--) {
           const date = subDays(new Date(), i);
@@ -79,11 +86,13 @@ export default function AdminDashboard() {
         }));
 
         setChartData(finalChartData);
+        console.log('[Dashboard] Chart data processed:', finalChartData);
 
       } catch (error) {
-        console.error("Error fetching dashboard data:", error);
+        console.error("[Dashboard] Error fetching dashboard data:", error);
       } finally {
         setLoading(false);
+        console.log('[Dashboard] Fetching complete.');
       }
     }
 
