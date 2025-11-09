@@ -18,10 +18,11 @@ import { doc, getDoc, setDoc, arrayUnion, arrayRemove } from 'firebase/firestore
 import { Spinner } from '@/components/ui/spinner';
 import type { SiteSettings } from '@/lib/types';
 import { X } from 'lucide-react';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 
 function DistrictManagement() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const [districts, setDistricts] = useState<string[]>([]);
   const [newDistrict, setNewDistrict] = useState('');
   const [loading, setLoading] = useState(true);
@@ -30,7 +31,6 @@ function DistrictManagement() {
 
   useEffect(() => {
     if (!firestore) return;
-    
     async function fetchDistricts() {
       setLoading(true);
       const settingsDocRef = doc(firestore, 'settings', 'global');
@@ -163,6 +163,7 @@ function DistrictManagement() {
 
 export default function AdminSettingsPage() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const [settings, setSettings] = useState<SiteSettings>({
     maintenanceMode: false,
     siteTitle: 'Karnataka News Buzz',
@@ -174,8 +175,8 @@ export default function AdminSettingsPage() {
 
   useEffect(() => {
     if (!firestore) return;
-    
     async function fetchSettings() {
+      setLoading(true);
       const settingsDocRef = doc(firestore, 'settings', 'global');
       try {
         const docSnap = await getDoc(settingsDocRef);

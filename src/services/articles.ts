@@ -4,7 +4,7 @@
 
 import type { Article, Post } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, getDocs, query, orderBy, Firestore } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
@@ -49,7 +49,7 @@ async function getFirestoreArticles(): Promise<Article[]> {
 
 // --- External API Fetching ---
 async function fetchFromNewsdata(query: string, page?: string): Promise<{ articles: Article[], nextPage: string | null }> {
-    const apiKey = "pub_6631bf0fb1ce4c458154123dd38540cf";
+    const apiKey = "pub_49015c7198889961556011c6999b7fe7e61f1";
   
   if (!apiKey || apiKey === 'pub_...') {
     console.warn("Newsdata.io API key is not configured or is invalid. Please add a valid NEXT_PUBLIC_NEWSDATA_API_KEY to your .env file.");

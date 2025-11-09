@@ -26,7 +26,7 @@ export function FirebaseProvider({
   children,
   firebaseApp,
   auth,
-  firestore,
+firestore,
 }: FirebaseProviderProps) {
   const contextValue = useMemo(() => {
     return { firebaseApp, auth, firestore };
