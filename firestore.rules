@@ -3,12 +3,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is an admin by checking custom claims on their auth token.
+    // Helper function to check if a user is an admin by checking the 'role' field in their user document.
     function isAdmin() {
-      return request.auth.token.admin == true;
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Users can be read by themselves. Admins can read any user document.
+    // Users can be read by themselves or by an admin.
     // Users can only create or update their own document.
     match /users/{userId} {
       allow read: if request.auth.uid == userId || isAdmin();
