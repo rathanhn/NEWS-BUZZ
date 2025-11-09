@@ -18,10 +18,11 @@ import { doc, getDoc, setDoc, arrayUnion, arrayRemove } from 'firebase/firestore
 import { Spinner } from '@/components/ui/spinner';
 import type { SiteSettings } from '@/lib/types';
 import { X } from 'lucide-react';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 
 function DistrictManagement() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const [districts, setDistricts] = useState<string[]>([]);
   const [newDistrict, setNewDistrict] = useState('');
   const [loading, setLoading] = useState(true);
@@ -33,11 +34,15 @@ function DistrictManagement() {
     
     async function fetchDistricts() {
       setLoading(true);
+      console.log('[Districts] Fetching districts. User UID:', user?.uid);
       const settingsDocRef = doc(firestore, 'settings', 'global');
       try {
         const docSnap = await getDoc(settingsDocRef);
         if (docSnap.exists()) {
+          console.log('[Districts] Settings document found.');
           setDistricts(docSnap.data().districts || []);
+        } else {
+          console.log('[Districts] Settings document does not exist.');
         }
       } catch (error) {
         console.error('Error fetching districts:', error);
@@ -51,7 +56,7 @@ function DistrictManagement() {
       }
     }
     fetchDistricts();
-  }, [firestore, toast]);
+  }, [firestore, toast, user]);
 
   const handleAddDistrict = async () => {
     if (!firestore) return;
@@ -163,6 +168,7 @@ function DistrictManagement() {
 
 export default function AdminSettingsPage() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const [settings, setSettings] = useState<SiteSettings>({
     maintenanceMode: false,
     siteTitle: 'Karnataka News Buzz',
@@ -176,11 +182,15 @@ export default function AdminSettingsPage() {
     if (!firestore) return;
     
     async function fetchSettings() {
+      console.log('[Settings] Fetching settings. User UID:', user?.uid);
       const settingsDocRef = doc(firestore, 'settings', 'global');
       try {
         const docSnap = await getDoc(settingsDocRef);
         if (docSnap.exists()) {
+          console.log('[Settings] Settings document found.');
           setSettings(docSnap.data() as SiteSettings);
+        } else {
+          console.log('[Settings] Settings document does not exist.');
         }
       } catch (error) {
         console.error('Error fetching settings:', error);
@@ -194,7 +204,7 @@ export default function AdminSettingsPage() {
       }
     }
     fetchSettings();
-  }, [firestore, toast]);
+  }, [firestore, toast, user]);
 
   const handleSave = async () => {
     if (!firestore) return;
