@@ -22,24 +22,18 @@ import { useFirestore } from '@/firebase';
 
 function DistrictManagement() {
   const firestore = useFirestore();
-  const [settingsDocRef, setSettingsDocRef] = useState<any>(null);
   const [districts, setDistricts] = useState<string[]>([]);
   const [newDistrict, setNewDistrict] = useState('');
   const [loading, setLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const { toast } = useToast();
 
-   useEffect(() => {
-    if (firestore) {
-      setSettingsDocRef(doc(firestore, 'settings', 'global'));
-    }
-  }, [firestore]);
-
-
   useEffect(() => {
+    if (!firestore) return;
+    
     async function fetchDistricts() {
-      if (!settingsDocRef) return;
       setLoading(true);
+      const settingsDocRef = doc(firestore, 'settings', 'global');
       try {
         const docSnap = await getDoc(settingsDocRef);
         if (docSnap.exists()) {
@@ -57,10 +51,12 @@ function DistrictManagement() {
       }
     }
     fetchDistricts();
-  }, [settingsDocRef, toast]);
+  }, [firestore, toast]);
 
   const handleAddDistrict = async () => {
-    if (!newDistrict.trim() || !settingsDocRef) {
+    if (!firestore) return;
+    const settingsDocRef = doc(firestore, 'settings', 'global');
+    if (!newDistrict.trim()) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -90,7 +86,8 @@ function DistrictManagement() {
   };
 
   const handleDeleteDistrict = async (districtToDelete: string) => {
-    if (!settingsDocRef) return;
+    if (!firestore) return;
+    const settingsDocRef = doc(firestore, 'settings', 'global');
     setIsUpdating(true);
     try {
       await setDoc(settingsDocRef, { districts: arrayRemove(districtToDelete) }, { merge: true });
@@ -134,7 +131,7 @@ function DistrictManagement() {
                   onChange={(e) => setNewDistrict(e.target.value)}
                   disabled={isUpdating}
                 />
-                <Button onClick={handleAddDistrict} disabled={isUpdating}>
+                <Button onClick={handleAddDistrict} disabled={isUpdating || !firestore}>
                   {isUpdating ? <Spinner /> : 'Add'}
                 </Button>
               </div>
@@ -166,7 +163,6 @@ function DistrictManagement() {
 
 export default function AdminSettingsPage() {
   const firestore = useFirestore();
-  const [settingsDocRef, setSettingsDocRef] = useState<any>(null);
   const [settings, setSettings] = useState<SiteSettings>({
     maintenanceMode: false,
     siteTitle: 'Karnataka News Buzz',
@@ -176,15 +172,11 @@ export default function AdminSettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
-   useEffect(() => {
-    if (firestore) {
-      setSettingsDocRef(doc(firestore, 'settings', 'global'));
-    }
-  }, [firestore]);
-
   useEffect(() => {
+    if (!firestore) return;
+    
     async function fetchSettings() {
-       if (!settingsDocRef) return;
+      const settingsDocRef = doc(firestore, 'settings', 'global');
       try {
         const docSnap = await getDoc(settingsDocRef);
         if (docSnap.exists()) {
@@ -202,10 +194,11 @@ export default function AdminSettingsPage() {
       }
     }
     fetchSettings();
-  }, [settingsDocRef, toast]);
+  }, [firestore, toast]);
 
   const handleSave = async () => {
-    if (!settingsDocRef) return;
+    if (!firestore) return;
+    const settingsDocRef = doc(firestore, 'settings', 'global');
     setIsSaving(true);
     try {
       await setDoc(settingsDocRef, { 
@@ -278,7 +271,7 @@ export default function AdminSettingsPage() {
             </p>
         </CardContent>
         <CardFooter className="border-t px-6 py-4">
-            <Button onClick={handleSave} disabled={isSaving}>
+            <Button onClick={handleSave} disabled={isSaving || !firestore}>
                 {isSaving && <Spinner className="mr-2"/>}
                 Save Settings
             </Button>

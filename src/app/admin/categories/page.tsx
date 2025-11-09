@@ -24,7 +24,6 @@ import { useFirestore } from '@/firebase';
 
 export default function AdminCategoriesPage() {
   const firestore = useFirestore();
-  const [settingsDocRef, setSettingsDocRef] = useState<any>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [newCategory, setNewCategory] = useState('');
   const [loading, setLoading] = useState(true);
@@ -32,15 +31,10 @@ export default function AdminCategoriesPage() {
   const { toast } = useToast();
 
   useEffect(() => {
-    if (firestore) {
-      setSettingsDocRef(doc(firestore, 'settings', 'global'));
-    }
-  }, [firestore]);
+    if (!firestore) return;
 
-
-  useEffect(() => {
     async function fetchCategories() {
-      if (!settingsDocRef) return;
+      const settingsDocRef = doc(firestore, 'settings', 'global');
       try {
         const docSnap = await getDoc(settingsDocRef);
         if (docSnap.exists()) {
@@ -58,10 +52,13 @@ export default function AdminCategoriesPage() {
       }
     }
     fetchCategories();
-  }, [settingsDocRef, toast]);
+  }, [firestore, toast]);
 
   const handleAddCategory = async () => {
-    if (!newCategory.trim() || !settingsDocRef) {
+    if (!firestore) return;
+    const settingsDocRef = doc(firestore, 'settings', 'global');
+
+    if (!newCategory.trim()) {
       toast({
         variant: 'destructive',
         title: 'Error',
@@ -93,7 +90,8 @@ export default function AdminCategoriesPage() {
   };
 
   const handleDeleteCategory = async (categoryToDelete: string) => {
-    if (!settingsDocRef) return;
+    if (!firestore) return;
+    const settingsDocRef = doc(firestore, 'settings', 'global');
     setIsUpdating(true);
     try {
       await updateDoc(settingsDocRef, {
@@ -139,7 +137,7 @@ export default function AdminCategoriesPage() {
                 onChange={(e) => setNewCategory(e.target.value)}
                 disabled={isUpdating}
               />
-              <Button onClick={handleAddCategory} disabled={isUpdating}>
+              <Button onClick={handleAddCategory} disabled={isUpdating || !firestore}>
                 {isUpdating ? <Spinner /> : 'Add'}
               </Button>
             </div>
